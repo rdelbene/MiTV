@@ -184,7 +184,10 @@ class MainActivity : AppCompatActivity() {
         }
         title.text = s.label
         cardAdapter.submit(entries)
-        empty.text = if (Library.isEmpty) getString(R.string.empty) else emptyMsg
+        val errs = if (Library.errors.isNotEmpty()) "\n\n⚠ No se pudo cargar:\n" + Library.errors.joinToString("\n") else ""
+        empty.text = (if (Library.isEmpty) getString(R.string.empty) else emptyMsg) +
+            (if (!liveMode && Library.vod.isEmpty()) "\n\nNo hay películas ni series cargadas. Agregá \"Películas y series clásicas (Internet Archive)\" en ☰ Mis listas → Listas sugeridas." else "") +
+            errs
         empty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
     }
 

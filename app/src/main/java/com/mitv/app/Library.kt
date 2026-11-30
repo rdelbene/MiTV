@@ -13,6 +13,13 @@ object Library {
     @Volatile var vod: List<MediaEntry> = emptyList(); private set
     @Volatile var errors: List<String> = emptyList(); private set
     @Volatile var duplicatesRemoved = 0; private set
+
+    /** Resultado de cada lista (para mostrarlo en "Mis listas"). */
+    data class Stats(val live: Int, val movies: Int, val episodes: Int, val error: String?) {
+        fun describe(): String = error?.let { "⚠ No se pudo cargar: $it" }
+            ?: "✓ $live canales · $movies películas · $episodes episodios"
+    }
+    @Volatile var stats: Map<String, Stats> = emptyMap(); private set
     @Volatile private var epgUrls: List<String> = emptyList()
     @Volatile private var signature: String? = null
     private val epgRunning = AtomicBoolean(false)
@@ -28,15 +35,25 @@ object Library {
         val all = mutableListOf<MediaEntry>()
         val epg = linkedSetOf<String>()
         val errs = mutableListOf<String>()
+        val st = HashMap<String, Stats>()
         for (pl in Sources.getPlaylists(app).filter { it.enabled }) {
             try {
                 val parsed = M3uParser.parse(Sources.read(app, pl), pl.type)
                 all += parsed.entries
                 epg += parsed.epgUrls
+                st[pl.id] = Stats(
+                    parsed.entries.count { it.kind == Kind.LIVE },
+                    parsed.entries.count { it.kind == Kind.MOVIE },
+                    parsed.entries.count { it.kind == Kind.SERIES },
+                    if (parsed.entries.isEmpty()) "la lista está vacía" else null,
+                )
             } catch (e: Exception) {
-                errs += "${pl.name}: ${e.message ?: e.javaClass.simpleName}"
+                val msg = e.message ?: e.javaClass.simpleName
+                errs += "${pl.name}: $msg"
+                st[pl.id] = Stats(0, 0, 0, msg)
             }
         }
+        stats = st
         epg += Sources.getEpgUrls(app)
 
         val unique = dedupe(all)

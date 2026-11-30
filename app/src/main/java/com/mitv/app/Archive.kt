@@ -74,10 +74,10 @@ object Archive {
                 lastError = e
             }
         }
-        if (ok == 0) {
+        if (ok == 0 || sb.length < 20) {
             // Sin conexión: uso la copia vieja si hay
             if (cache.exists()) return cache.readText()
-            throw lastError ?: IllegalStateException("No se pudo conectar con archive.org")
+            throw lastError ?: IllegalStateException("archive.org no devolvió resultados")
         }
         val text = sb.toString()
         cache.writeText(text)
@@ -96,7 +96,9 @@ object Archive {
             .addQueryParameter("page", "1")
             .addQueryParameter("output", "json")
             .build()
-        val json = get(url.toString())
+        val json = try { get(url.toString()) } catch (e: Exception) {
+            Thread.sleep(1500); get(url.toString())   // un reintento
+        }
         val docs = JSONObject(json).getJSONObject("response").getJSONArray("docs")
         return (0 until docs.length()).mapNotNull { i ->
             val d = docs.getJSONObject(i)

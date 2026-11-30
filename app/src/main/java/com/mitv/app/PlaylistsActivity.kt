@@ -236,6 +236,7 @@ class PlaylistAdapter(
     class VH(view: View) : RecyclerView.ViewHolder(view) {
         val name: TextView = view.findViewById(R.id.pl_name)
         val url: TextView = view.findViewById(R.id.pl_url)
+        val stats: TextView = view.findViewById(R.id.pl_stats)
         val state: TextView = view.findViewById(R.id.pl_state)
     }
 
@@ -250,6 +251,9 @@ class PlaylistAdapter(
         val type = Sources.TYPES.firstOrNull { it.first == pl.type && it.first != "auto" }?.second
         holder.url.text = pl.displayUrl + (type?.let { "  ·  $it" } ?: "")
         holder.state.text = if (pl.enabled) "● Activa" else "○ Desactivada"
+        val st = if (pl.enabled) Library.stats[pl.id] else null
+        holder.stats.text = st?.describe() ?: if (pl.enabled) "Se carga al volver al inicio" else ""
+        holder.stats.setTextColor(if (st?.error != null) 0xFFFF8A80.toInt() else 0xFF7EE787.toInt())
         holder.itemView.alpha = if (pl.enabled) 1f else 0.55f
         holder.itemView.setOnClickListener { onClick(pl) }
     }
