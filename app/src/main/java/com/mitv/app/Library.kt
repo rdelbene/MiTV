@@ -97,7 +97,7 @@ object Library {
     /** Descarga la guía en segundo plano (no bloquea la pantalla). */
     fun startEpg(ctx: Context, force: Boolean = false) {
         val urls = epgUrls
-        if (urls.isEmpty()) {
+        if (urls.isEmpty() || live.isEmpty()) {
             Epg.setEmpty(); return
         }
         if (!epgRunning.compareAndSet(false, true)) return

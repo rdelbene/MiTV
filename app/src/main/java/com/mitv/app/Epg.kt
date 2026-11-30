@@ -54,6 +54,7 @@ object Epg {
         val d = data
         val id = e.tvgId?.lowercase()?.takeIf { d.containsKey(it) }
             ?: nameToId[Text.norm(e.name)]
+            ?: e.tvgId?.let { nameToId[idName(it)] }
             ?: return emptyList()
         return d[id].orEmpty()
     }
@@ -76,7 +77,8 @@ object Epg {
         notifyChanged()
 
         val wantedIds = channels.mapNotNull { it.tvgId?.lowercase() }.toHashSet()
-        val wantedNames = channels.map { Text.norm(it.name) }.toHashSet()
+        val wantedNames = (channels.map { Text.norm(it.name) } +
+            channels.mapNotNull { it.tvgId?.let { id -> idName(id) } }).filter { it.isNotEmpty() }.toHashSet()
         val outData = HashMap<String, MutableList<Programme>>()
         val outNames = HashMap<String, String>()
         val errs = mutableListOf<String>()
@@ -165,7 +167,12 @@ object Epg {
                     when (p.name) {
                         "channel" -> {
                             channelId = p.getAttributeValue(null, "id")?.lowercase()
-                            channelId?.let { if (it in wantedIds) keep += it }
+                            channelId?.let {
+                                if (it in wantedIds) keep += it
+                                // El id de la guía también sirve como nombre ("Telefe.ar" → "telefe")
+                                val n = idName(it)
+                                if (n in wantedNames) { keep += it; outNames.putIfAbsent(n, it) }
+                            }
                         }
                         "display-name" -> {
                             val id = channelId
@@ -206,6 +213,10 @@ object Epg {
             }
         }
     }
+
+    /** "TelefeInternacional.ar@SD" → "telefeinternacional" */
+    private fun idName(id: String): String =
+        Text.norm(id.substringBefore('@').substringBeforeLast('.'))
 
     private const val HOUR = 3_600_000L
 }

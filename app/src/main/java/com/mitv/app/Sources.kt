@@ -35,6 +35,9 @@ object Sources {
     private const val KEY_OLD_SOURCES = "sources"   // formato de la versión 1
     private const val KEY_EPG = "epg_urls"
 
+    /** Guía gratuita de canales argentinos (epgshare01), cargada por defecto. */
+    const val DEFAULT_EPG = "https://epgshare01.online/epgshare01/epg_ripper_AR1.xml.gz"
+
     val TYPES = listOf(
         "auto" to "Automático (detectar)",
         "live" to "Canales de TV",
@@ -168,7 +171,7 @@ object Sources {
     // ---------- Guías de programación (EPG / XMLTV) extra ----------
 
     fun getEpgUrls(ctx: Context): List<String> =
-        (prefs(ctx).getString(KEY_EPG, "") ?: "").lines().map { it.trim() }
+        (prefs(ctx).getString(KEY_EPG, DEFAULT_EPG) ?: "").lines().map { it.trim() }
             .filter { it.startsWith("http") }
 
     fun saveEpgUrls(ctx: Context, text: String) {

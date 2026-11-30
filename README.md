@@ -54,7 +54,7 @@ En la app entrá a **Mis listas**. Desde ahí podés:
 | Viendo una serie | CH+ CH− | Episodio siguiente o anterior (al terminar pasa solo al siguiente) |
 
 - **Buscadores** separados para canales y para películas y series.
-- **Guía de canales**: programa actual y siguiente de cada canal. Se usa la guía (EPG/XMLTV) que traiga la lista o la que agregues en *Mis listas → Guía EPG*.
+- **Guía de canales**: programa actual y siguiente de cada canal. Viene cargada una guía gratuita de canales argentinos (epgshare01). También se usa la que traiga cada lista y las que agregues en *Mis listas → Guía EPG*.
 - **Sin duplicados**: si el mismo canal aparece en varias listas, se muestra una sola vez y las otras señales quedan de respaldo si la principal se cae.
 - Si una lista se clasifica mal (por ejemplo, canales que aparecen como películas), en *Mis listas* elegí la lista → **Tipo de contenido**.
 
