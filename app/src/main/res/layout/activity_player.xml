@@ -12,4 +12,43 @@
         android:focusable="true"
         app:show_buffering="when_playing"
         app:show_subtitle_button="true" />
+
+    <!-- Info del canal / programa -->
+    <TextView
+        android:id="@+id/banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_margin="32dp"
+        android:background="@drawable/bg_banner"
+        android:lineSpacingExtra="4dp"
+        android:padding="20dp"
+        android:textColor="@color/text"
+        android:textSize="18sp"
+        android:visibility="gone" />
+
+    <!-- Lista lateral de canales -->
+    <LinearLayout
+        android:id="@+id/list_panel"
+        android:layout_width="420dp"
+        android:layout_height="match_parent"
+        android:background="#E60F1115"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/channel_list_title"
+            android:textColor="@color/accent"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/channel_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </LinearLayout>
 </FrameLayout>

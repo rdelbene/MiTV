@@ -7,6 +7,15 @@
     <string name="my_lists">Mis listas</string>
     <string name="reload">Recargar</string>
     <string name="check_update">Buscar actualización</string>
+    <string name="update_short">Actualizar</string>
+    <string name="mode_live">📺 TV</string>
+    <string name="mode_vod">🎬 Pelis y series</string>
+    <string name="channel_list_title">Canales  ·  mantené OK = favorito</string>
+    <string name="guide_title">Guía de canales</string>
+    <string name="guide_fav">★ Favoritos</string>
+    <string name="guide_with_info">Con guía</string>
+    <string name="guide_all">Todos</string>
+    <string name="epg_button">Guía EPG</string>
     <string name="add_url">Agregar URL</string>
     <string name="presets">Listas sugeridas</string>
     <string name="import_file">Importar archivo</string>

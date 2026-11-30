@@ -35,6 +35,15 @@
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|smallestScreenSize|orientation" />
 
         <activity
+            android:name=".SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
+            android:name=".GuideActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".PlaylistsActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

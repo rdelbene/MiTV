@@ -1,0 +1,120 @@
+package com.mitv.app
+
+import android.content.Context
+import org.json.JSONObject
+
+/** Favoritos y "continuar viendo". */
+object UserData {
+    private const val PREFS = "mitv_user"
+    private const val KEY_FAVS = "favorites"
+    private const val KEY_PROGRESS = "progress"
+    private const val MAX_PROGRESS = 60
+
+    data class Progress(
+        val pos: Long,
+        val duration: Long,
+        val updated: Long,
+        val entry: MediaEntry,
+    ) {
+        val percent: Int get() =
+            if (duration <= 0) 0 else ((pos * 100) / duration).toInt().coerceIn(0, 100)
+    }
+
+    private var favs: MutableSet<String>? = null
+    private var progress: LinkedHashMap<String, Progress>? = null
+
+    private fun prefs(ctx: Context) =
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    // ---------- Favoritos ----------
+
+    @Synchronized
+    private fun favSet(ctx: Context): MutableSet<String> =
+        favs ?: HashSet(prefs(ctx).getStringSet(KEY_FAVS, emptySet()) ?: emptySet()).also { favs = it }
+
+    @Synchronized
+    fun isFav(ctx: Context, key: String) = key in favSet(ctx)
+
+    /** Devuelve true si quedó como favorito. */
+    @Synchronized
+    fun toggleFav(ctx: Context, key: String): Boolean {
+        val set = favSet(ctx)
+        val now = if (key in set) { set.remove(key); false } else { set.add(key); true }
+        prefs(ctx).edit().putStringSet(KEY_FAVS, HashSet(set)).apply()
+        return now
+    }
+
+    fun favorites(ctx: Context, entries: List<MediaEntry>): List<MediaEntry> =
+        entries.filter { isFav(ctx, it.key) }
+
+    // ---------- Continuar viendo ----------
+
+    @Synchronized
+    private fun progressMap(ctx: Context): LinkedHashMap<String, Progress> {
+        progress?.let { return it }
+        val map = LinkedHashMap<String, Progress>()
+        try {
+            val o = JSONObject(prefs(ctx).getString(KEY_PROGRESS, "{}") ?: "{}")
+            for (url in o.keys()) {
+                val p = o.getJSONObject(url)
+                val entry = MediaEntry(
+                    name = p.optString("name"),
+                    urls = listOf(url),
+                    logo = p.optString("logo").takeIf { it.isNotBlank() },
+                    group = p.optString("group"),
+                    tvgId = null,
+                    kind = runCatching { Kind.valueOf(p.optString("kind")) }.getOrDefault(Kind.MOVIE),
+                )
+                map[url] = Progress(p.optLong("pos"), p.optLong("dur"), p.optLong("t"), entry)
+            }
+        } catch (_: Exception) {
+        }
+        progress = map
+        return map
+    }
+
+    private fun persist(ctx: Context, map: Map<String, Progress>) {
+        val o = JSONObject()
+        map.forEach { (url, p) ->
+            o.put(
+                url, JSONObject()
+                    .put("pos", p.pos).put("dur", p.duration).put("t", p.updated)
+                    .put("name", p.entry.name).put("logo", p.entry.logo ?: "")
+                    .put("group", p.entry.group).put("kind", p.entry.kind.name)
+            )
+        }
+        prefs(ctx).edit().putString(KEY_PROGRESS, o.toString()).apply()
+    }
+
+    @Synchronized
+    fun getProgress(ctx: Context, url: String): Progress? = progressMap(ctx)[url]
+
+    /** Guarda dónde quedaste. Si viste casi todo, se considera terminada y se borra. */
+    @Synchronized
+    fun saveProgress(ctx: Context, e: MediaEntry, pos: Long, duration: Long) {
+        if (e.isLive) return
+        val map = progressMap(ctx)
+        if (pos < 15_000 || (duration > 0 && pos > duration - 60_000)) {
+            if (map.remove(e.url) != null) persist(ctx, map)
+            return
+        }
+        map.remove(e.url)
+        map[e.url] = Progress(pos, duration, System.currentTimeMillis(), e.copy(urls = listOf(e.url)))
+        while (map.size > MAX_PROGRESS) map.remove(map.keys.first())
+        persist(ctx, map)
+    }
+
+    @Synchronized
+    fun clearProgress(ctx: Context, url: String) {
+        val map = progressMap(ctx)
+        if (map.remove(url) != null) persist(ctx, map)
+    }
+
+    /** Lo último que viste primero. Usa los datos actuales de la lista si sigue existiendo. */
+    @Synchronized
+    fun continueWatching(ctx: Context): List<MediaEntry> {
+        val byUrl = Library.vod.associateBy { it.url }
+        return progressMap(ctx).values.sortedByDescending { it.updated }
+            .map { byUrl[it.entry.url] ?: it.entry }
+    }
+}

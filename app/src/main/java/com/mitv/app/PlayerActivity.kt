@@ -1,7 +1,14 @@
 package com.mitv.app
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.C
@@ -12,83 +19,283 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 
+/**
+ * Reproductor.
+ *  Canales:  ▲ / ▼ o CH+ / CH-  → cambiar de canal sin salir
+ *            OK                 → lista de canales (mantener OK = favorito)
+ *            ◀ / ▶              → info del canal y qué están dando
+ *  Pelis/series: controles normales; CH+ / CH- → episodio siguiente / anterior.
+ */
 class PlayerActivity : AppCompatActivity() {
 
     companion object {
-        const val EXTRA_URL = "url"
-        const val EXTRA_TITLE = "title"
+        const val EXTRA_START = "start"
     }
 
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
-    private lateinit var url: String
+    private lateinit var banner: TextView
+    private lateinit var listPanel: View
+    private lateinit var channelList: RecyclerView
+    private lateinit var listAdapter: ChannelRowAdapter
+
+    private var urlIndex = 0
+    private var firstStart = true
+    private val handler = Handler(Looper.getMainLooper())
+    private val hideBanner = Runnable { banner.visibility = View.GONE }
+
+    private val current get() = PlayerQueue.current
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (PlayerQueue.current == null) { finish(); return }
         setContentView(R.layout.activity_player)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
         playerView = findViewById(R.id.player_view)
-        url = intent.getStringExtra(EXTRA_URL) ?: run { finish(); return }
+        banner = findViewById(R.id.banner)
+        listPanel = findViewById(R.id.list_panel)
+        channelList = findViewById(R.id.channel_list)
+
+        listAdapter = ChannelRowAdapter(
+            onClick = { i -> hideList(); switchTo(i) },
+            onLongClick = { e ->
+                val fav = UserData.toggleFav(this, e.key)
+                toast(if (fav) "★ Agregado a favoritos" else "Quitado de favoritos")
+            },
+            isFav = { UserData.isFav(this, it.key) },
+            isCurrent = { it == PlayerQueue.index },
+        )
+        channelList.layoutManager = LinearLayoutManager(this)
+        channelList.adapter = listAdapter
     }
 
     override fun onStart() {
         super.onStart()
-        if (::url.isInitialized) initPlayer()
+        if (current == null) return
+        val p = ExoPlayer.Builder(this).build()
+        p.addListener(listener)
+        playerView.player = p
+        player = p
+        val start = if (firstStart) intent.getLongExtra(EXTRA_START, 0L) else resumePos()
+        firstStart = false
+        prepare(start)
     }
 
     override fun onStop() {
-        releasePlayer()
+        saveProgress()
+        player?.release()
+        player = null
+        if (::playerView.isInitialized) playerView.player = null
+        handler.removeCallbacksAndMessages(null)
         super.onStop()
     }
 
-    private fun initPlayer() {
+    private fun resumePos(): Long {
+        val e = current ?: return 0
+        return if (e.isLive) 0 else UserData.getProgress(this, e.url)?.pos ?: 0
+    }
+
+    // ---------- Reproducción ----------
+
+    private fun prepare(startPos: Long) {
+        val e = current ?: return
+        val p = player ?: return
+        val url = e.urls[urlIndex.coerceIn(0, e.urls.size - 1)]
         val builder = MediaItem.Builder()
             .setUri(url)
-            .setMediaMetadata(
-                MediaMetadata.Builder().setTitle(intent.getStringExtra(EXTRA_TITLE)).build()
-            )
-        // Muchas listas IPTV no terminan en .m3u8: le damos una pista al reproductor
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(e.title).build())
         val lower = url.lowercase()
         when {
             "m3u8" in lower -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
             ".mpd" in lower -> builder.setMimeType(MimeTypes.APPLICATION_MPD)
         }
-
-        val p = ExoPlayer.Builder(this).build()
-        playerView.player = p
-        p.setMediaItem(builder.build(), Sources.getPosition(this, url))
-        p.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                Toast.makeText(
-                    this@PlayerActivity,
-                    "No se pudo reproducir: ${error.errorCodeName}",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) Sources.clearPosition(this@PlayerActivity, url)
-            }
-        })
-        p.playWhenReady = true
+        playerView.useController = !e.isLive
+        if (e.isLive) playerView.hideController()
+        p.setMediaItem(builder.build(), startPos)
         p.prepare()
-        player = p
+        p.playWhenReady = true
+        playerView.requestFocus()
+        showBanner()
+    }
+
+    private fun switchTo(index: Int) {
+        if (index == PlayerQueue.index || index !in PlayerQueue.items.indices) return
+        saveProgress()
+        PlayerQueue.index = index
+        urlIndex = 0
+        prepare(resumePos())
+    }
+
+    private fun zap(delta: Int) {
+        val size = PlayerQueue.items.size
+        if (size <= 1) return
+        switchTo((PlayerQueue.index + delta).mod(size))
+    }
+
+    private fun saveProgress() {
+        val p = player ?: return
+        val e = current ?: return
+        if (e.isLive || p.isCurrentMediaItemLive) return
+        val duration = p.duration
+        if (duration == C.TIME_UNSET) return
+        UserData.saveProgress(this, e, p.currentPosition, duration)
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            val e = current ?: return
+            if (urlIndex < e.urls.size - 1) {
+                // Canal duplicado: probamos la otra señal
+                urlIndex++
+                toast("Señal caída, probando alternativa ${urlIndex + 1} de ${e.urls.size}…")
+                prepare(0)
+            } else {
+                toast("No se pudo reproducir \"${e.name}\" (${error.errorCodeName})")
+                showBanner()
+            }
+        }
+
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state != Player.STATE_ENDED) return
+            val e = current ?: return
+            if (e.isLive) return
+            UserData.clearProgress(this@PlayerActivity, e.url)
+            val next = PlayerQueue.items.getOrNull(PlayerQueue.index + 1)
+            if (e.kind == Kind.SERIES && next != null && next.kind == Kind.SERIES) {
+                toast("Siguiente episodio: ${next.name}")
+                switchTo(PlayerQueue.index + 1)
+            }
+        }
+    }
+
+    // ---------- Control remoto ----------
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val e = current
+        if (e != null && event.action == KeyEvent.ACTION_DOWN) {
+            if (listPanel.visibility == View.VISIBLE) {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) { hideList(); return true }
+                return super.dispatchKeyEvent(event)
+            }
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_CHANNEL_UP -> { zap(+1); return true }
+                KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(-1); return true }
+            }
+            if (e.isLive) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> { zap(-1); return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { zap(+1); return true }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> { showList(); return true }
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_MENU -> { showBanner(); return true }
+                }
+            }
+        }
+        if (e != null && e.isLive && event.action == KeyEvent.ACTION_UP &&
+            listPanel.visibility != View.VISIBLE &&
+            event.keyCode in setOf(
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
+            )
+        ) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    // ---------- Banner con info y guía ----------
+
+    private fun showBanner() {
+        val e = current ?: return
+        val sb = StringBuilder()
+        val num = PlayerQueue.index + 1
+        if (PlayerQueue.items.size > 1) sb.append(num).append("  ")
+        sb.append(e.title)
+        if (UserData.isFav(this, e.key)) sb.append("  ★")
+        if (e.isLive) {
+            val (now, next) = Epg.nowNext(e)
+            if (now != null) sb.append("\nAhora  ").append(now.range()).append("  ").append(now.title)
+            if (next != null) sb.append("\nDespués  ").append(next.range()).append("  ").append(next.title)
+            if (e.urls.size > 1) sb.append("\nSeñal ${urlIndex + 1} de ${e.urls.size}")
+            sb.append("\n▲▼ cambiar canal   ·   OK lista de canales")
+        } else if (e.kind == Kind.SERIES) {
+            sb.append("\nCH+ / CH−  episodio siguiente / anterior")
+        }
+        banner.text = sb
+        banner.visibility = View.VISIBLE
+        handler.removeCallbacks(hideBanner)
+        handler.postDelayed(hideBanner, 5000)
+    }
+
+    // ---------- Lista lateral de canales ----------
+
+    private fun showList() {
+        listAdapter.submit(PlayerQueue.items)
+        listPanel.visibility = View.VISIBLE
+        banner.visibility = View.GONE
+        val i = PlayerQueue.index
+        (channelList.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(i, 200)
+        channelList.post {
+            channelList.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus()
+                ?: channelList.requestFocus()
+        }
+    }
+
+    private fun hideList() {
+        listPanel.visibility = View.GONE
         playerView.requestFocus()
     }
 
-    private fun releasePlayer() {
-        player?.let { p ->
-            // Guarda por dónde ibas (sólo películas/episodios, no TV en vivo)
-            val duration = p.duration
-            if (!p.isCurrentMediaItemLive && duration != C.TIME_UNSET) {
-                val pos = p.currentPosition
-                if (pos > 10_000 && pos < duration - 30_000) Sources.savePosition(this, url, pos)
-                else Sources.clearPosition(this, url)
-            }
-            p.release()
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+}
+
+/** Filas de la lista lateral: número, nombre y qué están dando. */
+class ChannelRowAdapter(
+    private val onClick: (Int) -> Unit,
+    private val onLongClick: (MediaEntry) -> Unit,
+    private val isFav: (MediaEntry) -> Boolean,
+    private val isCurrent: (Int) -> Boolean,
+) : RecyclerView.Adapter<ChannelRowAdapter.VH>() {
+
+    private var items: List<MediaEntry> = emptyList()
+
+    fun submit(list: List<MediaEntry>) {
+        items = list
+        notifyDataSetChanged()
+    }
+
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val name: TextView = view.findViewById(R.id.row_name)
+        val now: TextView = view.findViewById(R.id.row_now)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_channel_row, parent, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val e = items[position]
+        holder.name.text = buildString {
+            append(position + 1).append("  ")
+            if (isFav(e)) append("★ ")
+            append(e.name)
         }
-        player = null
-        playerView.player = null
+        val now = Epg.nowNext(e).first
+        holder.now.text = now?.let { "${it.range()}  ${it.title}" } ?: e.group
+        holder.itemView.isActivated = isCurrent(position)
+        holder.itemView.setOnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) onClick(pos)
+        }
+        holder.itemView.setOnLongClickListener {
+            onLongClick(e)
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos)
+            true
+        }
     }
 }

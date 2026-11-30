@@ -1,0 +1,113 @@
+package com.mitv.app
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/** Todo el contenido cargado en memoria, ya separado y sin duplicados. */
+object Library {
+
+    @Volatile var live: List<MediaEntry> = emptyList(); private set
+    @Volatile var vod: List<MediaEntry> = emptyList(); private set
+    @Volatile var errors: List<String> = emptyList(); private set
+    @Volatile var duplicatesRemoved = 0; private set
+    @Volatile private var epgUrls: List<String> = emptyList()
+    @Volatile private var signature: String? = null
+    private val epgRunning = AtomicBoolean(false)
+
+    val isEmpty get() = live.isEmpty() && vod.isEmpty()
+
+    /** Carga (o recarga si cambiaron las listas). Devuelve true si recargó. */
+    suspend fun load(ctx: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        val app = ctx.applicationContext
+        val sig = Sources.signature(app)
+        if (!force && sig == signature) return@withContext false
+
+        val all = mutableListOf<MediaEntry>()
+        val epg = linkedSetOf<String>()
+        val errs = mutableListOf<String>()
+        for (pl in Sources.getPlaylists(app).filter { it.enabled }) {
+            try {
+                val parsed = M3uParser.parse(Sources.read(app, pl), pl.type)
+                all += parsed.entries
+                epg += parsed.epgUrls
+            } catch (e: Exception) {
+                errs += "${pl.name}: ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+        epg += Sources.getEpgUrls(app)
+
+        val unique = dedupe(all)
+        duplicatesRemoved = all.size - unique.size
+        live = unique.filter { it.isLive }
+        vod = unique.filter { !it.isLive }
+        errors = errs
+        epgUrls = epg.toList()
+        signature = sig
+        startEpg(app, force = true)
+        true
+    }
+
+    /**
+     * Quita duplicados:
+     *  - misma URL → se descarta;
+     *  - mismo canal (nombre normalizado: "TN HD" = "TN (720p)") → se une y la otra
+     *    URL queda como señal alternativa si la principal falla;
+     *  - misma película / mismo episodio → se deja uno.
+     */
+    private fun dedupe(list: List<MediaEntry>): List<MediaEntry> {
+        val byKey = LinkedHashMap<String, MediaEntry>()
+        val seenUrls = HashSet<String>()
+        for (e in list) {
+            if (!seenUrls.add(e.url)) continue
+            val existing = byKey[e.key]
+            byKey[e.key] = when {
+                existing == null -> e
+                existing.isLive -> existing.copy(
+                    urls = existing.urls + e.urls,
+                    logo = existing.logo ?: e.logo,
+                    tvgId = existing.tvgId ?: e.tvgId,
+                )
+                else -> existing
+            }
+        }
+        return byKey.values.toList()
+    }
+
+    fun groups(entries: List<MediaEntry>): LinkedHashMap<String, List<MediaEntry>> =
+        LinkedHashMap(entries.groupBy { it.group })
+
+    fun search(query: String, liveMode: Boolean): List<MediaEntry> {
+        val words = Text.norm(query).let { if (it.isEmpty()) return emptyList() else listOf(it) }
+        val source = if (liveMode) live else vod
+        return source.filter { e ->
+            val hay = Text.norm(e.name) + "|" + Text.norm(e.group)
+            words.all { it in hay }
+        }.sortedBy { e ->
+            // Primero los que empiezan con lo buscado
+            if (Text.norm(e.name).startsWith(words[0])) 0 else 1
+        }
+    }
+
+    fun byKey(key: String): MediaEntry? =
+        live.firstOrNull { it.key == key } ?: vod.firstOrNull { it.key == key }
+
+    /** Descarga la guía en segundo plano (no bloquea la pantalla). */
+    fun startEpg(ctx: Context, force: Boolean = false) {
+        val urls = epgUrls
+        if (urls.isEmpty()) {
+            Epg.setEmpty(); return
+        }
+        if (!epgRunning.compareAndSet(false, true)) return
+        val channels = live
+        thread(isDaemon = true, name = "mitv-epg") {
+            try {
+                Epg.load(ctx.applicationContext, urls, channels, force)
+            } finally {
+                epgRunning.set(false)
+            }
+        }
+    }
+}

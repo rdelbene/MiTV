@@ -46,6 +46,7 @@ class PlaylistsActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_add_url).setOnClickListener { editDialog(null) }
         findViewById<Button>(R.id.btn_presets).setOnClickListener { presetsDialog() }
+        findViewById<Button>(R.id.btn_epg).setOnClickListener { epgDialog() }
         findViewById<Button>(R.id.btn_import).setOnClickListener {
             try {
                 pickFile.launch(arrayOf("*/*"))
@@ -82,17 +83,59 @@ class PlaylistsActivity : AppCompatActivity() {
     // ---------- Diálogos ----------
 
     private fun showOptions(pl: Playlist) {
-        val options = mutableListOf(if (pl.enabled) "Desactivar" else "Activar", "Editar nombre / URL", "Subir en la lista", "Borrar")
+        val typeLabel = Sources.TYPES.firstOrNull { it.first == pl.type }?.second ?: "Automático"
+        val options = mutableListOf(
+            if (pl.enabled) "Desactivar" else "Activar",
+            "Editar nombre / URL",
+            "Tipo de contenido: $typeLabel",
+            "Subir en la lista",
+            "Borrar",
+        )
         AlertDialog.Builder(this)
             .setTitle(pl.name)
             .setItems(options.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> { Sources.toggle(this, pl.id); refresh() }
                     1 -> editDialog(pl)
-                    2 -> { Sources.moveUp(this, pl.id); refresh() }
-                    3 -> confirmDelete(pl)
+                    2 -> typeDialog(pl)
+                    3 -> { Sources.moveUp(this, pl.id); refresh() }
+                    4 -> confirmDelete(pl)
                 }
             }
+            .show()
+    }
+
+    /** Para forzar si una lista es de canales, películas o series (si la detección automática falla). */
+    private fun typeDialog(pl: Playlist) {
+        val labels = Sources.TYPES.map { it.second }.toTypedArray()
+        val checked = Sources.TYPES.indexOfFirst { it.first == pl.type }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("¿Qué tiene \"${pl.name}\"?")
+            .setSingleChoiceItems(labels, checked) { d, which ->
+                Sources.setType(this, pl.id, Sources.TYPES[which].first)
+                refresh()
+                d.dismiss()
+            }
+            .show()
+    }
+
+    /** URLs de guías de programación XMLTV extra (además de las que traen las listas). */
+    private fun epgDialog() {
+        val input = EditText(this).apply {
+            setText(Sources.getEpgUrls(this@PlaylistsActivity).joinToString("\n"))
+            hint = "https://…/guia.xml.gz  (una por línea)"
+            minLines = 3
+            setPadding(48, 24, 48, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Guía de programación (EPG)")
+            .setMessage("Si tu lista ya trae guía se usa sola. Acá podés agregar otras (formato XMLTV), una por línea. También podés cargarlas desde el celular.")
+            .setView(input)
+            .setPositiveButton("Guardar") { _, _ ->
+                Sources.saveEpgUrls(this, input.text.toString())
+                toast("Guardado. La guía se actualiza al volver a la pantalla principal.")
+            }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 
@@ -159,7 +202,7 @@ class PlaylistsActivity : AppCompatActivity() {
                 runCatching {
                     val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: error("No se pudo leer el archivo")
-                    val count = M3uParser.parse(text).size
+                    val count = M3uParser.parse(text).entries.size
                     if (count == 0) error("El archivo no parece una lista M3U válida")
                     val name = displayName(uri)?.substringBeforeLast('.') ?: "Lista importada"
                     Sources.addContent(this@PlaylistsActivity, name, text)
@@ -204,7 +247,8 @@ class PlaylistAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val pl = items[position]
         holder.name.text = pl.name
-        holder.url.text = pl.displayUrl
+        val type = Sources.TYPES.firstOrNull { it.first == pl.type && it.first != "auto" }?.second
+        holder.url.text = pl.displayUrl + (type?.let { "  ·  $it" } ?: "")
         holder.state.text = if (pl.enabled) "● Activa" else "○ Desactivada"
         holder.itemView.alpha = if (pl.enabled) 1f else 0.55f
         holder.itemView.setOnClickListener { onClick(pl) }

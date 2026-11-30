@@ -100,7 +100,7 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                         val content = o.optString("content")
                         when {
                             content.isNotBlank() -> {
-                                val count = M3uParser.parse(content).size
+                                val count = M3uParser.parse(content).entries.size
                                 if (count == 0) {
                                     json(c, 400, err("El archivo no parece una lista M3U válida")); return
                                 }
@@ -115,6 +115,12 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                             }
                             else -> json(c, 400, err("Poné una URL que empiece con http:// o https://"))
                         }
+                    }
+                    method == "GET" && path == "/api/epg" ->
+                        json(c, 200, JSONObject().put("ok", true).put("urls", Sources.getEpgUrls(ctx).joinToString("\n")))
+                    method == "POST" && path == "/api/epg" -> {
+                        Sources.saveEpgUrls(ctx, JSONObject(text).optString("urls")); onChange()
+                        json(c, 200, JSONObject().put("ok", true))
                     }
                     method == "POST" && path == "/api/toggle" -> {
                         Sources.toggle(ctx, JSONObject(text).optString("id")); onChange()
@@ -201,6 +207,10 @@ button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16p
 <input id="f2" type="file">
 <button onclick="addFile()">Subir</button></section>
 <section><h3>Listas cargadas</h3><div id="list">Cargando…</div></section>
+<section><h3>Guía de programación (EPG)</h3>
+<p style="color:#9aa3b2;margin:0">Opcional. URLs de guías XMLTV (.xml o .xml.gz), una por línea. Si tu lista ya trae guía no hace falta.</p>
+<textarea id="epg" rows="3" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #333;background:#0f1115;color:#fff;font-size:15px"></textarea>
+<button onclick="saveEpg()">Guardar guía</button></section>
 <script>
 function $$(id){return document.getElementById(id)}
 function msg(t){$$('msg').textContent=t}
@@ -211,7 +221,9 @@ function addUrl(){post('/api/add',{name:$$('n1').value,url:$$('u1').value}).then
 function addFile(){var f=$$('f2').files[0];if(!f){msg('Elegí un archivo');return}msg('Subiendo…');var r=new FileReader();r.onload=function(){post('/api/add',{name:$$('n2').value||f.name.replace(/\.m3u8?$/i,''),content:r.result}).then(function(j){msg('Importada ✔ ('+j.count+' títulos)');$$('f2').value='';$$('n2').value='';load()}).catch(function(e){msg(e.message)})};r.readAsText(f)}
 function tg(id){post('/api/toggle',{id:id}).then(load)}
 function del(id){if(confirm('¿Borrar esta lista?'))post('/api/delete',{id:id}).then(load)}
-load();
+function loadEpg(){fetch('/api/epg').then(function(r){return r.json()}).then(function(j){$$('epg').value=j.urls||''})}
+function saveEpg(){post('/api/epg',{urls:$$('epg').value}).then(function(){msg('Guía guardada ✔')}).catch(function(e){msg(e.message)})}
+load();loadEpg();
 </script></body></html>
 """.trimIndent()
     }

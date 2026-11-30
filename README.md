@@ -41,7 +41,24 @@ En la app entrá a **Mis listas**. Desde ahí podés:
 - **Agregar URL** o **Importar archivo** directamente en el equipo.
 - Seleccionar una lista para **activarla o desactivarla, editarla, subirla o borrarla**.
 
-## 4. Actualizaciones
+## 4. Cómo se usa
+
+| Dónde | Tecla | Qué hace |
+|---|---|---|
+| Inicio | 📺 TV / 🎬 Pelis y series | Cambia entre canales y contenido a pedido |
+| Grilla | OK | Canal: lo abre. Película o serie: seguir, empezar de nuevo o favorito |
+| Grilla | Mantener OK | Agrega o quita de favoritos |
+| Viendo un canal | ▲ ▼ o CH+ CH− | Cambia de canal sin salir |
+| Viendo un canal | OK | Lista lateral de canales (mantener OK = favorito) |
+| Viendo un canal | ◀ ▶ | Info del canal: qué están dando y qué sigue |
+| Viendo una serie | CH+ CH− | Episodio siguiente o anterior (al terminar pasa solo al siguiente) |
+
+- **Buscadores** separados para canales y para películas y series.
+- **Guía de canales**: programa actual y siguiente de cada canal. Se usa la guía (EPG/XMLTV) que traiga la lista o la que agregues en *Mis listas → Guía EPG*.
+- **Sin duplicados**: si el mismo canal aparece en varias listas, se muestra una sola vez y las otras señales quedan de respaldo si la principal se cae.
+- Si una lista se clasifica mal (por ejemplo, canales que aparecen como películas), en *Mis listas* elegí la lista → **Tipo de contenido**.
+
+## 5. Actualizaciones
 
 Todas las versiones se firman con la misma clave, así que se instalan **encima** de la anterior sin borrar tus listas. La app avisa sola cuando hay una versión nueva y también podés usar el botón **Buscar actualización**.
 

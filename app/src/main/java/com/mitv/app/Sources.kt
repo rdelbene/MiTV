@@ -16,6 +16,8 @@ data class Playlist(
     /** http(s)://…  ·  asset:demo.m3u (incluida)  ·  file:<id> (importada a la app) */
     val url: String,
     val enabled: Boolean = true,
+    /** "auto" | "live" | "movies" | "series" */
+    val type: String = "auto",
 ) {
     val isLocal get() = url.startsWith("file:")
     val displayUrl get() = when {
@@ -31,7 +33,14 @@ object Sources {
     private const val PREFS = "mitv"
     private const val KEY_PLAYLISTS = "playlists"
     private const val KEY_OLD_SOURCES = "sources"   // formato de la versión 1
-    private const val KEY_POS = "pos_"
+    private const val KEY_EPG = "epg_urls"
+
+    val TYPES = listOf(
+        "auto" to "Automático (detectar)",
+        "live" to "Canales de TV",
+        "movies" to "Películas",
+        "series" to "Series",
+    )
 
     /** Listas sugeridas (legales y gratuitas). */
     val PRESETS = listOf(
@@ -86,6 +95,7 @@ object Sources {
                     name = o.optString("name", "Lista"),
                     url = o.getString("url"),
                     enabled = o.optBoolean("enabled", true),
+                    type = o.optString("type", "auto"),
                 )
             }
         } catch (e: Exception) {
@@ -98,7 +108,7 @@ object Sources {
         list.forEach {
             arr.put(
                 JSONObject().put("id", it.id).put("name", it.name)
-                    .put("url", it.url).put("enabled", it.enabled)
+                    .put("url", it.url).put("enabled", it.enabled).put("type", it.type)
             )
         }
         prefs(ctx).edit().putString(KEY_PLAYLISTS, arr.toString()).apply()
@@ -135,6 +145,11 @@ object Sources {
         if (i >= 0) list[i] = list[i].copy(enabled = !list[i].enabled)
     }
 
+    fun setType(ctx: Context, id: String, type: String) = modify(ctx) { list ->
+        val i = list.indexOfFirst { it.id == id }
+        if (i >= 0) list[i] = list[i].copy(type = type)
+    }
+
     fun moveUp(ctx: Context, id: String) = modify(ctx) { list ->
         val i = list.indexOfFirst { it.id == id }
         if (i > 0) list.add(i - 1, list.removeAt(i))
@@ -147,7 +162,18 @@ object Sources {
 
     /** Cambia cuando cambia qué listas hay que mostrar (para saber si recargar). */
     fun signature(ctx: Context): String =
-        getPlaylists(ctx).filter { it.enabled }.joinToString("|") { it.id + it.url }
+        getPlaylists(ctx).filter { it.enabled }.joinToString("|") { it.id + it.url + it.type } +
+            "#" + getEpgUrls(ctx).joinToString(",")
+
+    // ---------- Guías de programación (EPG / XMLTV) extra ----------
+
+    fun getEpgUrls(ctx: Context): List<String> =
+        (prefs(ctx).getString(KEY_EPG, "") ?: "").lines().map { it.trim() }
+            .filter { it.startsWith("http") }
+
+    fun saveEpgUrls(ctx: Context, text: String) {
+        prefs(ctx).edit().putString(KEY_EPG, text.trim()).apply()
+    }
 
     // ---------- Carga ----------
 
@@ -164,34 +190,5 @@ object Sources {
                 resp.body?.string().orEmpty()
             }
         }
-    }
-
-    data class LoadResult(val entries: List<MediaEntry>, val errors: List<String>)
-
-    /** Se llama desde un hilo de fondo. */
-    fun loadAll(ctx: Context): LoadResult {
-        val entries = mutableListOf<MediaEntry>()
-        val errors = mutableListOf<String>()
-        for (pl in getPlaylists(ctx).filter { it.enabled }) {
-            try {
-                entries += M3uParser.parse(read(ctx, pl))
-            } catch (e: Exception) {
-                errors += "${pl.name}: ${e.message ?: e.javaClass.simpleName}"
-            }
-        }
-        return LoadResult(entries, errors)
-    }
-
-    // ---------- "Continuar viendo" ----------
-
-    fun savePosition(ctx: Context, url: String, ms: Long) {
-        prefs(ctx).edit().putLong(KEY_POS + url.hashCode(), ms).apply()
-    }
-
-    fun getPosition(ctx: Context, url: String): Long =
-        prefs(ctx).getLong(KEY_POS + url.hashCode(), 0L)
-
-    fun clearPosition(ctx: Context, url: String) {
-        prefs(ctx).edit().remove(KEY_POS + url.hashCode()).apply()
     }
 }

@@ -4,11 +4,11 @@
     android:layout_height="match_parent"
     android:background="@color/bg"
     android:orientation="horizontal"
-    android:padding="32dp">
+    android:padding="28dp">
 
-    <!-- Columna de categorías -->
+    <!-- Columna izquierda -->
     <LinearLayout
-        android:layout_width="260dp"
+        android:layout_width="270dp"
         android:layout_height="match_parent"
         android:orientation="vertical">
 
@@ -17,37 +17,73 @@
             android:layout_height="wrap_content"
             android:text="@string/app_name"
             android:textColor="@color/accent"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="8dp"
             android:textColor="@color/text_dim"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
+
+        <!-- TV en vivo / Películas y series -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_mode_live"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginTop="0dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="@string/mode_live" />
+
+            <Button
+                android:id="@+id/btn_mode_vod"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginTop="0dp"
+                android:layout_weight="1"
+                android:text="@string/mode_vod" />
+        </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/categories"
             android:layout_width="match_parent"
             android:layout_height="0dp"
+            android:layout_marginTop="8dp"
             android:layout_weight="1" />
-
-        <Button
-            android:id="@+id/btn_reload"
-            style="@style/TvButton"
-            android:text="@string/reload" />
 
         <Button
             android:id="@+id/btn_lists"
             style="@style/TvButton"
             android:text="@string/my_lists" />
 
-        <Button
-            android:id="@+id/btn_update"
-            style="@style/TvButton"
-            android:text="@string/check_update" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_reload"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="@string/reload" />
+
+            <Button
+                android:id="@+id/btn_update"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/update_short" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Contenido -->
@@ -70,22 +106,38 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:textColor="@color/text"
-                android:textSize="26sp"
+                android:textSize="24sp"
                 android:textStyle="bold" />
 
             <ProgressBar
                 android:id="@+id/progress"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:visibility="gone" />
         </LinearLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/cards"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginTop="12dp"
-            android:clipToPadding="false"
-            android:padding="8dp" />
+            android:layout_marginTop="8dp">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/cards"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:padding="8dp" />
+
+            <TextView
+                android:id="@+id/empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:padding="32dp"
+                android:textColor="@color/text_dim"
+                android:textSize="18sp"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>
