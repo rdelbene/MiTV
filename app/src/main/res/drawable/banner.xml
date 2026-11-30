@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banner 16:9 que se ve en la pantalla de inicio de Google TV -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF0F1115" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FF4F8CFF" android:pathData="M60,50h80a10,10 0,0 1,10 10v60a10,10 0,0 1,-10 10h-80a10,10 0,0 1,-10 -10v-60a10,10 0,0 1,10 -10z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M88,68L118,90L88,112Z" />
+    <!-- Letras "TV" -->
+    <path android:fillColor="#FFF2F4F8" android:pathData="M170,62h48v12h-18v44h-12v-44h-18z" />
+    <path android:fillColor="#FFF2F4F8" android:pathData="M222,62h13l12,40l12,-40h13l-19,56h-12z" />
+</vector>

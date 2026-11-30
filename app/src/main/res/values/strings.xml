@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MiTV</string>
+    <string name="loading">Cargando listas…</string>
+    <string name="item_count">%1$d títulos · %2$d categorías</string>
+    <string name="empty">No hay contenido. Agregá una lista en Ajustes.</string>
+    <string name="settings">Ajustes</string>
+    <string name="reload">Recargar</string>
+    <string name="save">Guardar</string>
+    <string name="use_demo">Usar demo</string>
+    <string name="saved">Guardado</string>
+    <string name="settings_help">Pegá la URL de tus listas M3U, una por línea (TV en vivo, películas y series). Escribí "demo" para los videos de prueba. Tip: usá el teclado del celular desde la app Google TV.</string>
+</resources>
