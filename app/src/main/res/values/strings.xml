@@ -8,6 +8,9 @@
     <string name="reload">Recargar</string>
     <string name="check_update">Buscar actualización</string>
     <string name="update_short">Actualizar</string>
+    <string name="my_lists_icon">☰ Mis listas</string>
+    <string name="reload_icon">⟳ Recargar</string>
+    <string name="update_icon">⬆ Versión</string>
     <string name="mode_live">📺 TV</string>
     <string name="mode_vod">🎬 Pelis y series</string>
     <string name="channel_list_title">Canales  ·  mantené OK = favorito</string>

@@ -7,6 +7,8 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -63,6 +65,18 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btn_reload).setOnClickListener { load(force = true) }
         findViewById<Button>(R.id.btn_update).setOnClickListener { Updater.check(this, silent = false) }
+
+        // Confirmar antes de salir
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("¿Salir de MiTV?")
+                    .setPositiveButton("Salir") { _, _ -> finish() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+                    .getButton(AlertDialog.BUTTON_NEGATIVE)?.requestFocus()
+            }
+        })
 
         Epg.addListener(epgListener)
         if (savedInstanceState == null) Updater.check(this, silent = true)

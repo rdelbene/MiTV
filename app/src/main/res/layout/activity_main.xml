@@ -28,6 +28,46 @@
             android:textColor="@color/text_dim"
             android:textSize="12sp" />
 
+        <!-- Menú arriba de todo: Mis listas, Recargar, Actualizar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_lists"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginTop="0dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1.4"
+                android:paddingHorizontal="8dp"
+                android:text="@string/my_lists_icon"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btn_reload"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginTop="0dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/reload_icon"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btn_update"
+                style="@style/TvButton"
+                android:layout_width="0dp"
+                android:layout_marginTop="0dp"
+                android:layout_weight="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/update_icon"
+                android:textSize="14sp" />
+        </LinearLayout>
+
         <!-- TV en vivo / Películas y series -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -59,31 +99,6 @@
             android:layout_marginTop="8dp"
             android:layout_weight="1" />
 
-        <Button
-            android:id="@+id/btn_lists"
-            style="@style/TvButton"
-            android:text="@string/my_lists" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_reload"
-                style="@style/TvButton"
-                android:layout_width="0dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="@string/reload" />
-
-            <Button
-                android:id="@+id/btn_update"
-                style="@style/TvButton"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:text="@string/update_short" />
-        </LinearLayout>
     </LinearLayout>
 
     <!-- Contenido -->
