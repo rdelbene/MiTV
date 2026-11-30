@@ -33,9 +33,19 @@ https://github.com/rdelbene/MiTV/releases/latest/download/MiTV.apk
    adb install -r MiTV.apk
    ```
 
-## 3. Cargar contenido
+## 3. Cargar contenido: "Mis listas"
 
-Entrá en **Ajustes** dentro de la app y pegá la URL de tus listas M3U, una por línea. Para escribir cómodo, usá el teclado del celular desde la app **Google TV**.
+En la app entrá a **Mis listas**. Desde ahí podés:
+- **Cargar desde el celular**: arriba aparece una dirección, por ejemplo `http://192.168.0.20:8080`. Abrila en el celular, conectado a la misma WiFi, y agregá URLs o subí archivos `.m3u`.
+- **Listas sugeridas**: agregás canales de Argentina, canales en español o canales del mundo con un clic.
+- **Agregar URL** o **Importar archivo** directamente en el equipo.
+- Seleccionar una lista para **activarla o desactivarla, editarla, subirla o borrarla**.
+
+## 4. Actualizaciones
+
+Todas las versiones se firman con la misma clave, así que se instalan **encima** de la anterior sin borrar tus listas. La app avisa sola cuando hay una versión nueva y también podés usar el botón **Buscar actualización**.
+
+La clave de firma está guardada como *secret* del repo (`KEYSTORE_B64` y `KEYSTORE_PASSWORD`). Si se pierde, la próxima versión no se va a poder instalar encima.
 
 Formato de una lista:
 
@@ -61,8 +71,10 @@ Abrí la carpeta con Android Studio y elegí *Build → Build APK(s)*. También 
 app/src/main/java/com/mitv/app/
   MainActivity.kt     pantalla principal: categorías y grilla
   PlayerActivity.kt   reproductor (Media3 / ExoPlayer)
-  SettingsActivity.kt URLs de las listas
+  PlaylistsActivity.kt "Mis listas": administrar listas
+  ImportServer.kt     página web para cargar listas desde el celular
+  Updater.kt          busca e instala actualizaciones desde GitHub
   M3uParser.kt        lector de listas M3U
-  Sources.kt          descarga, guardado y posición de reproducción
+  Sources.kt          listas guardadas, descarga y posición de reproducción
   Adapters.kt         listas de la interfaz
 ```

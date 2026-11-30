@@ -3,11 +3,15 @@
     <string name="app_name">MiTV</string>
     <string name="loading">Cargando listas…</string>
     <string name="item_count">%1$d títulos · %2$d categorías</string>
-    <string name="empty">No hay contenido. Agregá una lista en Ajustes.</string>
-    <string name="settings">Ajustes</string>
+    <string name="empty">No hay contenido. Entrá a \"Mis listas\" para agregar una.</string>
+    <string name="my_lists">Mis listas</string>
     <string name="reload">Recargar</string>
-    <string name="save">Guardar</string>
-    <string name="use_demo">Usar demo</string>
-    <string name="saved">Guardado</string>
-    <string name="settings_help">Pegá la URL de tus listas M3U, una por línea (TV en vivo, películas y series). Escribí "demo" para los videos de prueba. Tip: usá el teclado del celular desde la app Google TV.</string>
+    <string name="check_update">Buscar actualización</string>
+    <string name="add_url">Agregar URL</string>
+    <string name="presets">Listas sugeridas</string>
+    <string name="import_file">Importar archivo</string>
+    <string name="lists_hint">Seleccioná una lista para activarla, editarla, subirla o borrarla. Las listas desactivadas no se cargan.</string>
+    <string name="server_on">📱 Desde el celular (misma WiFi) entrá a:  %1$s  para agregar listas o subir archivos .m3u sin usar el control remoto.</string>
+    <string name="server_no_network">📱 Conectá el equipo a la WiFi para poder cargar listas desde el celular.</string>
+    <string name="server_off">No se pudo iniciar la carga desde el celular. Usá los botones de abajo.</string>
 </resources>

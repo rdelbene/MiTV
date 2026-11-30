@@ -25,7 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
 
     private var groups: LinkedHashMap<String, List<MediaEntry>> = linkedMapOf()
-    private var loadedSources: List<String> = emptyList()
+    private var loadedSignature: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,20 +53,24 @@ class MainActivity : AppCompatActivity() {
             adapter = categoryAdapter
         }
 
-        findViewById<Button>(R.id.btn_settings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
+        findViewById<Button>(R.id.btn_lists).setOnClickListener {
+            startActivity(Intent(this, PlaylistsActivity::class.java))
         }
         findViewById<Button>(R.id.btn_reload).setOnClickListener { load() }
+        findViewById<Button>(R.id.btn_update).setOnClickListener { Updater.check(this, silent = false) }
+
+        // Al abrir la app, avisa si hay una versión nueva
+        if (savedInstanceState == null) Updater.check(this, silent = true)
     }
 
     override fun onResume() {
         super.onResume()
-        // Recarga si cambiaste las listas en Ajustes
-        if (Sources.getList(this) != loadedSources) load()
+        // Recarga si cambiaste algo en "Mis listas"
+        if (Sources.signature(this) != loadedSignature) load()
     }
 
     private fun load() {
-        loadedSources = Sources.getList(this)
+        loadedSignature = Sources.signature(this)
         progress.visibility = View.VISIBLE
         status.text = getString(R.string.loading)
         lifecycleScope.launch {
@@ -75,7 +79,8 @@ class MainActivity : AppCompatActivity() {
 
             groups = LinkedHashMap(result.entries.groupBy { it.group })
             categoryAdapter.submit(groups.keys.toList())
-            status.text = getString(R.string.item_count, result.entries.size, groups.size)
+            status.text = getString(R.string.item_count, result.entries.size, groups.size) +
+                "\nv" + BuildConfig.VERSION_NAME
 
             if (result.errors.isNotEmpty()) {
                 Toast.makeText(

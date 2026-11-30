@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Cada compilación en GitHub sube el número de versión automáticamente
+val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+val keystorePath: String? = System.getenv("KEYSTORE_FILE")
+
 android {
     namespace = "com.mitv.app"
     compileSdk = 35
@@ -11,13 +15,35 @@ android {
         applicationId = "com.mitv.app"
         minSdk = 24          // Chromecast con Google TV usa Android 10 o superior
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = buildNumber
+        versionName = "1.$buildNumber"
+        // Repo de GitHub donde la app busca actualizaciones
+        buildConfigField("String", "UPDATE_REPO", "\"rdelbene/MiTV\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Siempre la misma firma → se puede instalar una versión encima de la otra
+    signingConfigs {
+        create("release") {
+            if (keystorePath != null) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = if (keystorePath != null)
+                signingConfigs.getByName("release")
+            else
+                signingConfigs.getByName("debug")   // compilación local sin la clave
         }
     }
     compileOptions {

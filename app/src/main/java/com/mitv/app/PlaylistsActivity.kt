@@ -1,0 +1,212 @@
+package com.mitv.app
+
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Pantalla "Mis listas": agregar, importar, editar, activar/desactivar, ordenar y borrar. */
+class PlaylistsActivity : AppCompatActivity() {
+
+    private lateinit var adapter: PlaylistAdapter
+    private lateinit var serverInfo: TextView
+    private var server: ImportServer? = null
+
+    private val pickFile =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importFromUri(uri)
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_playlists)
+
+        serverInfo = findViewById(R.id.server_info)
+        adapter = PlaylistAdapter { showOptions(it) }
+        findViewById<RecyclerView>(R.id.playlists).apply {
+            layoutManager = LinearLayoutManager(this@PlaylistsActivity)
+            adapter = this@PlaylistsActivity.adapter
+        }
+
+        findViewById<Button>(R.id.btn_add_url).setOnClickListener { editDialog(null) }
+        findViewById<Button>(R.id.btn_presets).setOnClickListener { presetsDialog() }
+        findViewById<Button>(R.id.btn_import).setOnClickListener {
+            try {
+                pickFile.launch(arrayOf("*/*"))
+            } catch (_: ActivityNotFoundException) {
+                toast("Este equipo no tiene explorador de archivos. Usá la carga desde el celular (arriba).")
+            }
+        }
+        refresh()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val s = ImportServer(this) { runOnUiThread { refresh() } }
+        if (s.start()) {
+            server = s
+            val addr = s.address()
+            serverInfo.text = if (addr != null)
+                getString(R.string.server_on, addr)
+            else
+                getString(R.string.server_no_network)
+        } else {
+            serverInfo.text = getString(R.string.server_off)
+        }
+    }
+
+    override fun onStop() {
+        server?.stop()
+        server = null
+        super.onStop()
+    }
+
+    private fun refresh() = adapter.submit(Sources.getPlaylists(this))
+
+    // ---------- Diálogos ----------
+
+    private fun showOptions(pl: Playlist) {
+        val options = mutableListOf(if (pl.enabled) "Desactivar" else "Activar", "Editar nombre / URL", "Subir en la lista", "Borrar")
+        AlertDialog.Builder(this)
+            .setTitle(pl.name)
+            .setItems(options.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> { Sources.toggle(this, pl.id); refresh() }
+                    1 -> editDialog(pl)
+                    2 -> { Sources.moveUp(this, pl.id); refresh() }
+                    3 -> confirmDelete(pl)
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDelete(pl: Playlist) {
+        AlertDialog.Builder(this)
+            .setTitle("¿Borrar \"${pl.name}\"?")
+            .setPositiveButton("Borrar") { _, _ -> Sources.delete(this, pl.id); refresh() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    /** pl == null → agregar nueva. */
+    private fun editDialog(pl: Playlist?) {
+        val view = layoutInflater.inflate(R.layout.dialog_playlist, null)
+        val name = view.findViewById<EditText>(R.id.input_name)
+        val url = view.findViewById<EditText>(R.id.input_url)
+        val urlEditable = pl == null || pl.url.startsWith("http")
+        if (pl != null) {
+            name.setText(pl.name)
+            url.setText(if (urlEditable) pl.url else pl.displayUrl)
+        }
+        url.isEnabled = urlEditable
+
+        AlertDialog.Builder(this)
+            .setTitle(if (pl == null) "Agregar lista por URL" else "Editar lista")
+            .setView(view)
+            .setPositiveButton("Guardar") { _, _ ->
+                val n = name.text.toString().trim()
+                val u = url.text.toString().trim()
+                if (urlEditable && !(u.startsWith("http://") || u.startsWith("https://"))) {
+                    toast("La URL tiene que empezar con http:// o https://")
+                    return@setPositiveButton
+                }
+                if (pl == null) Sources.addUrl(this, n, u)
+                else Sources.update(this, pl.id, n.ifBlank { pl.name }, if (urlEditable) u else null)
+                refresh()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun presetsDialog() {
+        val names = Sources.PRESETS.map { it.first }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Listas sugeridas")
+            .setItems(names) { _, which ->
+                val (n, u) = Sources.PRESETS[which]
+                if (Sources.getPlaylists(this).any { it.url == u }) {
+                    toast("Esa lista ya está agregada")
+                } else {
+                    Sources.addUrl(this, n, u)
+                    refresh()
+                    toast("Agregada: $n")
+                }
+            }
+            .show()
+    }
+
+    // ---------- Importar archivo ----------
+
+    private fun importFromUri(uri: Uri) {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("No se pudo leer el archivo")
+                    val count = M3uParser.parse(text).size
+                    if (count == 0) error("El archivo no parece una lista M3U válida")
+                    val name = displayName(uri)?.substringBeforeLast('.') ?: "Lista importada"
+                    Sources.addContent(this@PlaylistsActivity, name, text)
+                    count
+                }
+            }
+            result.onSuccess { toast("Importada ($it títulos)"); refresh() }
+                .onFailure { toast(it.message ?: "Error al importar") }
+        }
+    }
+
+    private fun displayName(uri: Uri): String? =
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+}
+
+class PlaylistAdapter(
+    private val onClick: (Playlist) -> Unit,
+) : RecyclerView.Adapter<PlaylistAdapter.VH>() {
+
+    private var items: List<Playlist> = emptyList()
+
+    fun submit(list: List<Playlist>) {
+        items = list
+        notifyDataSetChanged()
+    }
+
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val name: TextView = view.findViewById(R.id.pl_name)
+        val url: TextView = view.findViewById(R.id.pl_url)
+        val state: TextView = view.findViewById(R.id.pl_state)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_playlist, parent, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val pl = items[position]
+        holder.name.text = pl.name
+        holder.url.text = pl.displayUrl
+        holder.state.text = if (pl.enabled) "● Activa" else "○ Desactivada"
+        holder.itemView.alpha = if (pl.enabled) 1f else 0.55f
+        holder.itemView.setOnClickListener { onClick(pl) }
+    }
+}

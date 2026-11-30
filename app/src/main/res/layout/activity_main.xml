@@ -40,9 +40,14 @@
             android:text="@string/reload" />
 
         <Button
-            android:id="@+id/btn_settings"
+            android:id="@+id/btn_lists"
             style="@style/TvButton"
-            android:text="@string/settings" />
+            android:text="@string/my_lists" />
+
+        <Button
+            android:id="@+id/btn_update"
+            style="@style/TvButton"
+            android:text="@string/check_update" />
     </LinearLayout>
 
     <!-- Contenido -->

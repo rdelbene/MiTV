@@ -1,0 +1,218 @@
+package com.mitv.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import kotlin.concurrent.thread
+
+/**
+ * Mini servidor web que corre mientras está abierta la pantalla "Mis listas".
+ * Desde el celular (misma WiFi) entrás a http://IP-DEL-TV:8080 y cargás listas
+ * por URL o subiendo un archivo .m3u, sin tener que escribir con el control remoto.
+ */
+class ImportServer(context: Context, private val onChange: () -> Unit) {
+
+    private val ctx = context.applicationContext
+    private var socket: ServerSocket? = null
+    var port = 0
+        private set
+
+    fun start(): Boolean {
+        for (p in 8080..8090) {
+            try {
+                socket = ServerSocket(p); port = p; break
+            } catch (_: IOException) {
+            }
+        }
+        val s = socket ?: return false
+        thread(isDaemon = true, name = "mitv-import") {
+            while (!s.isClosed) {
+                val client = try { s.accept() } catch (_: IOException) { break }
+                thread(isDaemon = true) { handle(client) }
+            }
+        }
+        return true
+    }
+
+    fun stop() {
+        try { socket?.close() } catch (_: IOException) {}
+        socket = null
+    }
+
+    fun address(): String? = localIp()?.let { "http://$it:$port" }
+
+    private fun handle(c: Socket) {
+        c.use {
+            try {
+                c.soTimeout = 30_000
+                val input = BufferedInputStream(c.getInputStream())
+                val requestLine = readLine(input) ?: return
+                val parts = requestLine.split(" ")
+                if (parts.size < 2) return
+                val method = parts[0]
+                val path = parts[1].substringBefore('?')
+
+                var length = 0
+                while (true) {
+                    val h = readLine(input) ?: break
+                    if (h.isEmpty()) break
+                    if (h.startsWith("Content-Length:", ignoreCase = true)) {
+                        length = h.substringAfter(':').trim().toIntOrNull() ?: 0
+                    }
+                }
+                if (length > MAX_BODY) {
+                    json(c, 413, err("El archivo es demasiado grande (máx. 50 MB)")); return
+                }
+                val body = ByteArray(length)
+                var read = 0
+                while (read < length) {
+                    val n = input.read(body, read, length - read)
+                    if (n < 0) break
+                    read += n
+                }
+                val text = String(body, 0, read, Charsets.UTF_8)
+
+                when {
+                    method == "GET" && path == "/" ->
+                        send(c, 200, "text/html; charset=utf-8", PAGE.toByteArray())
+                    method == "GET" && path == "/api/list" -> {
+                        val arr = JSONArray()
+                        Sources.getPlaylists(ctx).forEach {
+                            arr.put(
+                                JSONObject().put("id", it.id).put("name", it.name)
+                                    .put("url", it.displayUrl).put("enabled", it.enabled)
+                            )
+                        }
+                        send(c, 200, "application/json", arr.toString().toByteArray())
+                    }
+                    method == "POST" && path == "/api/add" -> {
+                        val o = JSONObject(text)
+                        val name = o.optString("name").trim()
+                        val url = o.optString("url").trim()
+                        val content = o.optString("content")
+                        when {
+                            content.isNotBlank() -> {
+                                val count = M3uParser.parse(content).size
+                                if (count == 0) {
+                                    json(c, 400, err("El archivo no parece una lista M3U válida")); return
+                                }
+                                Sources.addContent(ctx, name, content)
+                                onChange()
+                                json(c, 200, JSONObject().put("ok", true).put("count", count))
+                            }
+                            url.startsWith("http://") || url.startsWith("https://") -> {
+                                Sources.addUrl(ctx, name, url)
+                                onChange()
+                                json(c, 200, JSONObject().put("ok", true))
+                            }
+                            else -> json(c, 400, err("Poné una URL que empiece con http:// o https://"))
+                        }
+                    }
+                    method == "POST" && path == "/api/toggle" -> {
+                        Sources.toggle(ctx, JSONObject(text).optString("id")); onChange()
+                        json(c, 200, JSONObject().put("ok", true))
+                    }
+                    method == "POST" && path == "/api/delete" -> {
+                        Sources.delete(ctx, JSONObject(text).optString("id")); onChange()
+                        json(c, 200, JSONObject().put("ok", true))
+                    }
+                    else -> send(c, 404, "text/plain", "No encontrado".toByteArray())
+                }
+            } catch (e: Exception) {
+                try { json(c, 500, err(e.message ?: "Error")) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun err(msg: String) = JSONObject().put("ok", false).put("error", msg)
+
+    private fun json(c: Socket, code: Int, o: JSONObject) =
+        send(c, code, "application/json", o.toString().toByteArray())
+
+    private fun send(c: Socket, code: Int, type: String, data: ByteArray) {
+        val status = when (code) {
+            200 -> "OK"; 400 -> "Bad Request"; 404 -> "Not Found"; 413 -> "Payload Too Large"
+            else -> "Error"
+        }
+        val out = c.getOutputStream()
+        out.write(
+            ("HTTP/1.1 $code $status\r\nContent-Type: $type\r\nContent-Length: ${data.size}\r\n" +
+                "Cache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray()
+        )
+        out.write(data)
+        out.flush()
+    }
+
+    private fun readLine(input: InputStream): String? {
+        val buf = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return if (buf.size() == 0) null else buf.toString("ISO-8859-1")
+            if (b == '\n'.code) break
+            if (b != '\r'.code) buf.write(b)
+            if (buf.size() > 16_384) break
+        }
+        return buf.toString("ISO-8859-1")
+    }
+
+    companion object {
+        private const val MAX_BODY = 50 * 1024 * 1024
+
+        fun localIp(): String? = try {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.toList() }
+                .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
+                ?.hostAddress
+        } catch (_: Exception) {
+            null
+        }
+
+        private val PAGE = """
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiTV · Mis listas</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0f1115;color:#f2f4f8;margin:0 auto;padding:16px;max-width:640px}
+h1{color:#4f8cff;margin:8px 0}h3{margin:0 0 8px}
+section{background:#1c2028;border-radius:12px;padding:16px;margin:12px 0}
+input{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #333;background:#0f1115;color:#fff;font-size:16px}
+button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16px;font-size:15px;margin-top:6px}
+.pl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #2a3140}
+.pl small{color:#9aa3b2;word-break:break-all}.off{opacity:.5}.del{background:#c0392b}.tg{background:#2a3140}
+.btns{white-space:nowrap}#msg{color:#7ee787;min-height:1em}
+</style></head><body>
+<h1>MiTV · Mis listas</h1>
+<p id="msg"></p>
+<section><h3>Agregar por URL</h3>
+<input id="n1" placeholder="Nombre (ej: Canales Argentina)">
+<input id="u1" placeholder="https://.../lista.m3u" inputmode="url" autocapitalize="off">
+<button onclick="addUrl()">Agregar</button></section>
+<section><h3>Subir archivo .m3u desde el celular</h3>
+<input id="n2" placeholder="Nombre (opcional)">
+<input id="f2" type="file">
+<button onclick="addFile()">Subir</button></section>
+<section><h3>Listas cargadas</h3><div id="list">Cargando…</div></section>
+<script>
+function $$(id){return document.getElementById(id)}
+function msg(t){$$('msg').textContent=t}
+function post(path,data){return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'Error');return j})}
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function load(){fetch('/api/list').then(function(r){return r.json()}).then(function(items){var h='';items.forEach(function(p){h+='<div class="pl'+(p.enabled?'':' off')+'"><div><b>'+esc(p.name)+'</b><br><small>'+esc(p.url)+'</small></div><div class="btns"><button class="tg" onclick="tg(\''+p.id+'\')">'+(p.enabled?'Desactivar':'Activar')+'</button> <button class="del" onclick="del(\''+p.id+'\')">Borrar</button></div></div>'});$$('list').innerHTML=h||'No hay listas.'})}
+function addUrl(){post('/api/add',{name:$$('n1').value,url:$$('u1').value}).then(function(){msg('Lista agregada ✔');$$('n1').value='';$$('u1').value='';load()}).catch(function(e){msg(e.message)})}
+function addFile(){var f=$$('f2').files[0];if(!f){msg('Elegí un archivo');return}msg('Subiendo…');var r=new FileReader();r.onload=function(){post('/api/add',{name:$$('n2').value||f.name.replace(/\.m3u8?$/i,''),content:r.result}).then(function(j){msg('Importada ✔ ('+j.count+' títulos)');$$('f2').value='';$$('n2').value='';load()}).catch(function(e){msg(e.message)})};r.readAsText(f)}
+function tg(id){post('/api/toggle',{id:id}).then(load)}
+function del(id){if(confirm('¿Borrar esta lista?'))post('/api/delete',{id:id}).then(load)}
+load();
+</script></body></html>
+""".trimIndent()
+    }
+}
