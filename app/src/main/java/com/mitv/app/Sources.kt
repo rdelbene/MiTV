@@ -23,6 +23,7 @@ data class Playlist(
     val displayUrl get() = when {
         isLocal -> "Archivo importado"
         url.startsWith("asset:") -> "Incluida en la app"
+        url == Archive.URL -> "Internet Archive · dominio público"
         else -> url
     }
 }
@@ -47,6 +48,7 @@ object Sources {
 
     /** Listas sugeridas (legales y gratuitas). */
     val PRESETS = listOf(
+        "Películas y series clásicas (Internet Archive)" to Archive.URL,
         "Demo (videos de prueba)" to DEMO_URL,
         "Canales de Argentina (iptv-org)" to "https://iptv-org.github.io/iptv/countries/ar.m3u",
         "Canales en español (iptv-org)" to "https://iptv-org.github.io/iptv/languages/spa.m3u",
@@ -184,6 +186,7 @@ object Sources {
         pl.url.startsWith("asset:") ->
             ctx.assets.open(pl.url.removePrefix("asset:")).bufferedReader().use { it.readText() }
         pl.isLocal -> localFile(ctx, pl.url.removePrefix("file:")).readText()
+        pl.url == Archive.URL -> Archive.buildM3u(ctx)
         else -> {
             val req = Request.Builder().url(pl.url)
                 .header("User-Agent", "MiTV/${BuildConfig.VERSION_NAME} (Android TV)")

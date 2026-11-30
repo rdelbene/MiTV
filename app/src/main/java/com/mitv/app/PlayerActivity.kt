@@ -11,6 +11,10 @@ import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -101,10 +105,31 @@ class PlayerActivity : AppCompatActivity() {
 
     // ---------- Reproducción ----------
 
+    private var prepareToken = 0
+
     private fun prepare(startPos: Long) {
         val e = current ?: return
+        if (player == null) return
+        val raw = e.urls[urlIndex.coerceIn(0, e.urls.size - 1)]
+        val token = ++prepareToken
+        if (!Archive.isArchive(raw)) {
+            startMedia(e, raw, startPos); return
+        }
+        // Internet Archive: buscamos el archivo de video recién ahora
+        player?.stop()
+        banner.text = "Cargando \"${e.title}\"…"
+        banner.visibility = View.VISIBLE
+        handler.removeCallbacks(hideBanner)
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Archive.resolve(raw) } }
+            if (token != prepareToken || player == null) return@launch
+            r.onSuccess { startMedia(e, it, startPos) }
+                .onFailure { toast("No se pudo abrir: ${it.message}"); showBanner() }
+        }
+    }
+
+    private fun startMedia(e: MediaEntry, url: String, startPos: Long) {
         val p = player ?: return
-        val url = e.urls[urlIndex.coerceIn(0, e.urls.size - 1)]
         val builder = MediaItem.Builder()
             .setUri(url)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(e.title).build())

@@ -55,6 +55,7 @@ En la app entrá a **Mis listas**. Desde ahí podés:
 
 - **Buscadores** separados para canales y para películas y series.
 - **Guía de canales**: programa actual y siguiente de cada canal. Viene cargada una guía gratuita de canales argentinos (epgshare01). También se usa la que traiga cada lista y las que agregues en *Mis listas → Guía EPG*.
+- **Películas y series clásicas gratis**: en *Mis listas → Listas sugeridas* elegí "Películas y series clásicas (Internet Archive)". Trae cine negro, ciencia ficción y terror, comedias, cine mudo, dibujos animados y series de TV de dominio público.
 - **Sin duplicados**: si el mismo canal aparece en varias listas, se muestra una sola vez y las otras señales quedan de respaldo si la principal se cae.
 - Si una lista se clasifica mal (por ejemplo, canales que aparecen como películas), en *Mis listas* elegí la lista → **Tipo de contenido**.
 
