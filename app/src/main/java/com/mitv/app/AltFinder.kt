@@ -70,17 +70,18 @@ object AltFinder {
 
     // ---------- Búsqueda ----------
 
-    fun start(ctx: Context) {
+    /** only = un canal puntual (aunque no figure caído); null = todos los caídos. */
+    fun start(ctx: Context, only: MediaEntry? = null) {
         val app = ctx.applicationContext
         if (!running.compareAndSet(false, true)) return
         cancelled = false
         result = ""
         thread(isDaemon = true, name = "mitv-altfinder") {
-            val deadline = System.currentTimeMillis() + TOTAL_LIMIT
+            val deadline = System.currentTimeMillis() + if (only != null) 45_000L else TOTAL_LIMIT
             var fixed = 0
             var dead: List<MediaEntry> = emptyList()
             try {
-                dead = Library.live.filter { Health.isDead(it) }
+                dead = if (only != null) listOf(only) else Library.live.filter { Health.isDead(it) }
                     .sortedByDescending { UserData.isFav(app, it.key) }   // favoritos primero
                 if (dead.isEmpty()) {
                     result = "No hay canales caídos. Si no revisaste hace poco, usá \"Revisar todos los canales\"."
@@ -109,7 +110,11 @@ object AltFinder {
                 save(app, saved)
                 Library.applyAlternatives(app)
                 val pending = dead.size - fixed
-                result = buildString {
+                result = if (only != null) {
+                    if (fixed > 0) "✓ Se encontró una señal nueva para ${only.name}. Ya quedó guardada: probá abrir el canal."
+                    else if (cancelled) "Búsqueda detenida."
+                    else "No se encontró otra señal pública que funcione para ${only.name} en este momento."
+                } else buildString {
                     append("✓ Se encontró señal para $fixed de ${dead.size} canales caídos.")
                     if (cancelled) append("\nBúsqueda detenida.")
                     else if (System.currentTimeMillis() > deadline) append("\nSe cortó al llegar a los 3 minutos; podés repetirla para seguir.")

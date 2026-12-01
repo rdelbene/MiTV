@@ -225,7 +225,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
             badge = if (UserData.isFav(act, e.key)) "★" else null,
             style = TileStyle.LANDSCAPE,
             onClick = { Launcher.play(act, e, queue, 0) },
-            onLongClick = { toggleFav(e.key) },
+            onLongClick = { ChannelMenu.show(act, e, onChanged) },
         )
     }
 

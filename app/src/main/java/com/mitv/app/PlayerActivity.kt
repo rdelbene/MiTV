@@ -69,10 +69,7 @@ class PlayerActivity : AppCompatActivity() {
 
         listAdapter = ChannelRowAdapter(
             onClick = { i -> hideList(); switchTo(i) },
-            onLongClick = { e ->
-                val fav = UserData.toggleFav(this, e.key)
-                toast(if (fav) "★ Agregado a favoritos" else "Quitado de favoritos")
-            },
+            onLongClick = { e -> ChannelMenu.show(this, e) { listAdapter.notifyDataSetChanged() } },
             isFav = { UserData.isFav(this, it.key) },
             isCurrent = { it == PlayerQueue.index },
         )

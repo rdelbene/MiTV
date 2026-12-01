@@ -214,9 +214,7 @@ class GuideActivity : AppCompatActivity() {
     }
 
     private fun onCellLong(t: CellTag) {
-        val fav = UserData.toggleFav(this, t.channel.key)
-        Toast.makeText(this, if (fav) "★ Agregado a favoritos" else "Quitado de favoritos", Toast.LENGTH_SHORT).show()
-        adapter.notifyItemChanged(t.row)
+        ChannelMenu.show(this, t.channel) { adapter.notifyItemChanged(t.row) }
     }
 
     class CellTag(val row: Int, val channel: MediaEntry, val programme: Programme?)

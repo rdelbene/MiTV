@@ -142,11 +142,7 @@ class LivePage(act: HomeActivity) : Page(act) {
             // Celular: el primer toque muestra la vista previa; el segundo abre pantalla completa
             if (channels.isInTouchMode && i != focused) onChannelFocused(i, immediate = true) else openFull(i)
         },
-        onLongClick = { e ->
-            val fav = UserData.toggleFav(act, e.key)
-            Toast.makeText(act, if (fav) "★ Agregado a favoritos" else "Quitado de favoritos", Toast.LENGTH_SHORT).show()
-            channelAdapter.notifyDataSetChanged()
-        },
+        onLongClick = { e -> ChannelMenu.show(act, e) { channelAdapter.notifyDataSetChanged() } },
         isFav = { UserData.isFav(act, it.key) },
         isSelected = { it == focused && channels.isInTouchMode },
     )
@@ -575,37 +571,12 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         info.text = sb
     }
 
-    /** Búsqueda de señales con progreso, botón para detener y resultado. */
+    /** Búsqueda de señales para todos los canales caídos (con progreso y botón para detener). */
     private fun findAlternatives() {
-        if (Health.isRunning) { toast("Esperá a que termine la revisión de canales"); return }
         if (Library.live.none { Health.isDead(it) }) {
             toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
         }
-        AltFinder.start(act)
-        val dialog = AlertDialog.Builder(act)
-            .setTitle("Buscando señales nuevas")
-            .setMessage("Preparando…")
-            .setCancelable(false)
-            .setNegativeButton("Detener", null)
-            .show()
-        val btn = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-        lateinit var listener: () -> Unit
-        listener = {
-            if (AltFinder.isRunning) {
-                dialog.setMessage(AltFinder.progress + "\n\nLímite: 3 minutos en total, 20 segundos por canal.")
-            } else {
-                dialog.setTitle("Listo")
-                dialog.setMessage(AltFinder.result)
-                btn.text = "Cerrar"
-                AltFinder.removeListener(listener)
-                act.refreshAll()
-                updateInfo()
-            }
-        }
-        AltFinder.addListener(listener)
-        btn.setOnClickListener {
-            if (AltFinder.isRunning) { AltFinder.cancel(); btn.text = "Deteniendo…" } else dialog.dismiss()
-        }
+        ChannelMenu.search(act, null) { act.refreshAll(); updateInfo() }
     }
 
     // ---------- Control parental ----------
