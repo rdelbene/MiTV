@@ -94,6 +94,7 @@ object Health {
     /** Revisión automática: una vez por día. */
     fun autoCheck(ctx: Context) {
         ensureLoaded(ctx)
+        if (!ctx.isTv()) return   // en el celular no gastamos batería: sólo a pedido
         val last = prefs(ctx).getLong(KEY_LAST, 0)
         if (System.currentTimeMillis() - last > DAY) checkAll(ctx)
     }
@@ -110,9 +111,11 @@ object Health {
         thread(isDaemon = true, name = "mitv-health") {
             val pool = Executors.newFixedThreadPool(8)
             val count = AtomicInteger(0)
+            val deadline = System.currentTimeMillis() + 5 * 60_000L   // nunca más de 5 minutos
             try {
                 urls.forEach { url ->
                     pool.execute {
+                        if (System.currentTimeMillis() > deadline) return@execute
                         status[url] = probe(url)
                         val n = count.incrementAndGet()
                         checked = n
@@ -120,7 +123,8 @@ object Health {
                     }
                 }
                 pool.shutdown()
-                pool.awaitTermination(30, TimeUnit.MINUTES)
+                pool.awaitTermination(6, TimeUnit.MINUTES)
+                pool.shutdownNow()
                 save(app)
                 lastSummary = summary()
             } catch (_: Exception) {
@@ -131,12 +135,16 @@ object Health {
         }
     }
 
-    private fun probe(url: String): Boolean = try {
+    /** Prueba una señal con el cliente indicado y guarda el resultado. */
+    fun probeNow(c: okhttp3.OkHttpClient, url: String): Boolean =
+        probe(url, c).also { status[url] = it }
+
+    private fun probe(url: String, c: okhttp3.OkHttpClient = client): Boolean = try {
         val req = Request.Builder().url(url)
             .header("User-Agent", "MiTV (Android TV)")
             .header("Range", "bytes=0-4095")
             .build()
-        client.newCall(req).execute().use { r ->
+        c.newCall(req).execute().use { r ->
             if (!r.isSuccessful) return@use false
             val buf = ByteArray(4096)
             val n = r.body?.byteStream()?.read(buf) ?: -1

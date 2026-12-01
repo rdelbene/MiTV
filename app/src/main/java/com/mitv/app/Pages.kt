@@ -514,20 +514,26 @@ class ProfilePage(act: HomeActivity) : Page(act) {
     // ---------- Canales caídos ----------
 
     private fun healthMenu() {
+        val deadCount = Library.live.count { Health.isDead(it) }
         val opts = arrayOf(
             if (Health.isRunning) "⏳  Revisando… (${Health.checked} de ${Health.total})" else "🩺  Revisar todos los canales ahora",
+            "🔎  Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
             "🙈  Ocultar canales sin señal: " + if (Health.hideDead(act)) "SÍ" else "NO",
         )
         AlertDialog.Builder(act)
             .setTitle("Canales caídos")
-            .setMessage("La app prueba cada canal en segundo plano (también lo hace sola una vez por día). " +
-                "Los que no responden se marcan \"⚠ Sin señal\" y, si elegís, se ocultan.")
+            .setMessage(
+                (if (act.isTv()) "La app prueba cada canal (en el TV también lo hace sola una vez por día). "
+                else "En el celular la revisión es sólo a pedido, para no gastar batería. ") +
+                    "Los que no responden se marcan \"⚠ Sin señal\"."
+            )
             .setItems(opts) { _, w ->
                 when (w) {
                     0 -> if (!Health.isRunning) {
                         Health.checkAll(act); toast("Revisando canales en segundo plano…")
                     }
-                    1 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
+                    1 -> findAlternatives()
+                    2 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
                 }
                 updateInfo()
             }
@@ -567,6 +573,39 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         ).append("\n")
         if (Library.errors.isNotEmpty()) sb.append("\n⚠  No se pudo cargar:\n").append(Library.errors.joinToString("\n"))
         info.text = sb
+    }
+
+    /** Búsqueda de señales con progreso, botón para detener y resultado. */
+    private fun findAlternatives() {
+        if (Health.isRunning) { toast("Esperá a que termine la revisión de canales"); return }
+        if (Library.live.none { Health.isDead(it) }) {
+            toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
+        }
+        AltFinder.start(act)
+        val dialog = AlertDialog.Builder(act)
+            .setTitle("Buscando señales nuevas")
+            .setMessage("Preparando…")
+            .setCancelable(false)
+            .setNegativeButton("Detener", null)
+            .show()
+        val btn = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+        lateinit var listener: () -> Unit
+        listener = {
+            if (AltFinder.isRunning) {
+                dialog.setMessage(AltFinder.progress + "\n\nLímite: 3 minutos en total, 20 segundos por canal.")
+            } else {
+                dialog.setTitle("Listo")
+                dialog.setMessage(AltFinder.result)
+                btn.text = "Cerrar"
+                AltFinder.removeListener(listener)
+                act.refreshAll()
+                updateInfo()
+            }
+        }
+        AltFinder.addListener(listener)
+        btn.setOnClickListener {
+            if (AltFinder.isRunning) { AltFinder.cancel(); btn.text = "Deteniendo…" } else dialog.dismiss()
+        }
     }
 
     // ---------- Control parental ----------

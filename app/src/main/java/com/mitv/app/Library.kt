@@ -60,7 +60,7 @@ object Library {
 
         val unique = dedupe(all)
         duplicatesRemoved = all.size - unique.size
-        live = unique.filter { it.isLive }
+        live = mergeAlternatives(app, unique.filter { it.isLive })
         vod = unique.filter { !it.isLive }
         shows = Show.build(unique.filter { it.kind == Kind.SERIES })
         showByKey = shows.associateBy { it.key }
@@ -113,6 +113,18 @@ object Library {
             if (Text.norm(e.name).startsWith(words[0])) 0 else 1
         }
     }
+
+    /** Suma a cada canal las señales de respaldo encontradas por AltFinder. */
+    private fun mergeAlternatives(ctx: Context, list: List<MediaEntry>): List<MediaEntry> {
+        val alts = AltFinder.saved(ctx)
+        if (alts.isEmpty()) return list
+        return list.map { e ->
+            val extra = alts[e.key].orEmpty().filter { it !in e.urls }
+            if (extra.isEmpty()) e else e.copy(urls = e.urls + extra)
+        }
+    }
+
+    fun applyAlternatives(ctx: Context) { live = mergeAlternatives(ctx, live) }
 
     /** Canales a mostrar: sin categorías ocultas ni (si se eligió) canales caídos. */
     fun visibleLive(ctx: Context): List<MediaEntry> = Health.filter(ctx, Parental.visible(ctx, live))
