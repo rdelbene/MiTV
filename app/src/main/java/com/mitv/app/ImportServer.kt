@@ -122,6 +122,15 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                         Sources.saveEpgUrls(ctx, JSONObject(text).optString("urls")); onChange()
                         json(c, 200, JSONObject().put("ok", true))
                     }
+                    method == "GET" && path == "/api/backup" ->
+                        send(
+                            c, 200, "application/json; charset=utf-8", Backup.export(ctx).toByteArray(),
+                            "Content-Disposition: attachment; filename=\"${Backup.fileName()}\"\r\n"
+                        )
+                    method == "POST" && path == "/api/restore" -> {
+                        val msg = Backup.restore(ctx, JSONObject(text).optString("data")); onChange()
+                        json(c, 200, JSONObject().put("ok", true).put("msg", msg))
+                    }
                     method == "GET" && path == "/api/tmdb" ->
                         json(c, 200, JSONObject().put("ok", true).put("key", Meta.tmdbKey(ctx)))
                     method == "POST" && path == "/api/tmdb" -> {
@@ -149,7 +158,7 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
     private fun json(c: Socket, code: Int, o: JSONObject) =
         send(c, code, "application/json", o.toString().toByteArray())
 
-    private fun send(c: Socket, code: Int, type: String, data: ByteArray) {
+    private fun send(c: Socket, code: Int, type: String, data: ByteArray, extraHeaders: String = "") {
         val status = when (code) {
             200 -> "OK"; 400 -> "Bad Request"; 404 -> "Not Found"; 413 -> "Payload Too Large"
             else -> "Error"
@@ -157,7 +166,7 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
         val out = c.getOutputStream()
         out.write(
             ("HTTP/1.1 $code $status\r\nContent-Type: $type\r\nContent-Length: ${data.size}\r\n" +
-                "Cache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray()
+                "Cache-Control: no-store\r\n" + extraHeaders + "Connection: close\r\n\r\n").toByteArray()
         )
         out.write(data)
         out.flush()
@@ -221,6 +230,12 @@ button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16p
 <p style="color:#9aa3b2;margin:0">Clave gratuita de themoviedb.org (Configuración → API). Sirve para pósters, sinopsis y puntaje de las películas.</p>
 <input id="tmdb" placeholder="Clave de API de TMDB" autocapitalize="off">
 <button onclick="saveTmdb()">Guardar clave</button></section>
+<section><h3>Copia de seguridad</h3>
+<p style="color:#9aa3b2;margin:0">Guarda tus listas, favoritos, "seguir viendo", guías, clave de TMDB y control parental en un archivo.</p>
+<button onclick="location.href='/api/backup'">Descargar copia</button>
+<p style="color:#9aa3b2;margin:12px 0 0">Restaurar desde un archivo:</p>
+<input id="rb" type="file">
+<button onclick="restore()">Restaurar copia</button></section>
 <script>
 function $$(id){return document.getElementById(id)}
 function msg(t){$$('msg').textContent=t}
@@ -235,6 +250,7 @@ function loadEpg(){fetch('/api/epg').then(function(r){return r.json()}).then(fun
 function saveEpg(){post('/api/epg',{urls:$$('epg').value}).then(function(){msg('Guía guardada ✔')}).catch(function(e){msg(e.message)})}
 function loadTmdb(){fetch('/api/tmdb').then(function(r){return r.json()}).then(function(j){$$('tmdb').value=j.key||''})}
 function saveTmdb(){post('/api/tmdb',{key:$$('tmdb').value}).then(function(){msg('Clave guardada ✔ Buscando pósters…')}).catch(function(e){msg(e.message)})}
+function restore(){var f=$$('rb').files[0];if(!f){msg('Elegí el archivo de la copia');return}if(!confirm('Esto reemplaza tus listas, favoritos y ajustes actuales. ¿Seguir?'))return;var r=new FileReader();r.onload=function(){post('/api/restore',{data:r.result}).then(function(j){msg(j.msg);load();loadEpg();loadTmdb()}).catch(function(e){msg(e.message)})};r.readAsText(f)}
 load();loadEpg();loadTmdb();
 </script></body></html>
 """.trimIndent()

@@ -37,6 +37,50 @@ class HomeActivity : AppCompatActivity() {
         }
     }
     private val epgListener: () -> Unit = { pages.forEach { it?.onEpgChanged() } }
+    private val voice = Voice(this) { Voice.handle(this, it) }
+
+    /** Importar copia de seguridad desde un archivo (celular). */
+    private val pickBackup = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("No se pudo leer el archivo")
+                    Backup.restore(this@HomeActivity, text)
+                }.getOrElse { it.message ?: "Error al restaurar" }
+            }
+            Toast.makeText(this@HomeActivity, msg, Toast.LENGTH_LONG).show()
+            Library.load(this@HomeActivity, force = true)
+            pages.forEach { it?.refresh(true) }
+        }
+    }
+
+    fun importBackup() {
+        try { pickBackup.launch(arrayOf("application/json", "text/*", "*/*")) }
+        catch (_: Exception) { Toast.makeText(this, "Este equipo no tiene explorador de archivos", Toast.LENGTH_LONG).show() }
+    }
+
+    fun exportBackup() {
+        lifecycleScope.launch {
+            val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                java.io.File(java.io.File(cacheDir, "backup").apply { mkdirs() }, Backup.fileName())
+                    .apply { writeText(Backup.export(this@HomeActivity)) }
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(this@HomeActivity, "$packageName.fileprovider", file)
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("application/json")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                startActivity(android.content.Intent.createChooser(send, "Guardar copia de MiTV"))
+            } catch (_: Exception) {
+                Toast.makeText(this@HomeActivity, "No hay apps para guardar el archivo", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     /** Pósters nuevos o revisión de canales: actualiza el resumen; el resto se ve al volver a la pestaña. */
     private val statusListener: () -> Unit = {
         (pages[4] as? ProfilePage)?.refresh(false)
@@ -70,6 +114,7 @@ class HomeActivity : AppCompatActivity() {
             tab.setOnClickListener { showTab(i); pages[i]?.focusContent() }
         }
         findViewById<View>(R.id.btn_search).setOnClickListener { TileFactory.startSearch(this) }
+        findViewById<View>(R.id.btn_voice).setOnClickListener { voice.listen() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -145,6 +190,12 @@ class HomeActivity : AppCompatActivity() {
         pages.forEach { it?.onDestroy() }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+
+    /** Botón de búsqueda del control (si lo tiene) → voz. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_SEARCH) { voice.listen(); return true }
+        return super.onKeyDown(keyCode, event)
     }
 
     fun reload() {

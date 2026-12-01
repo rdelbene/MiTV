@@ -32,6 +32,8 @@ object Parental {
         ).also { cache = it }
     }
 
+    fun resetCache() { cache = null }
+
     fun hasPin(ctx: Context) = state(ctx).first.isNotEmpty()
     fun checkPin(ctx: Context, pin: String) = state(ctx).first == pin
     fun hiddenGroups(ctx: Context) = state(ctx).second

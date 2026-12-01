@@ -19,6 +19,12 @@ import kotlinx.coroutines.launch
 /** Buscador único: canales, películas y series en filas separadas. */
 class SearchActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_QUERY = "query"
+    }
+
+    private val voice = Voice(this) { input.setText(it); input.setSelection(it.length); search() }
+
     private lateinit var input: EditText
     private lateinit var info: TextView
     private lateinit var results: RecyclerView
@@ -36,6 +42,10 @@ class SearchActivity : AppCompatActivity() {
         results.layoutManager = LinearLayoutManager(this)
         results.adapter = adapter
         f = TileFactory(this) { search() }
+        findViewById<android.view.View>(R.id.search_voice).setOnClickListener { voice.listen() }
+        // Texto que viene de la búsqueda por voz o del buscador del sistema
+        val incoming = intent.getStringExtra(EXTRA_QUERY)
+            ?: if (intent.action == android.content.Intent.ACTION_SEARCH) intent.getStringExtra(android.app.SearchManager.QUERY) else null
 
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -63,9 +73,14 @@ class SearchActivity : AppCompatActivity() {
                 Library.load(this@SearchActivity)
             }
             info.text = getString(R.string.search_hint_info)
-            input.requestFocus()
-            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-                .showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+            if (!incoming.isNullOrBlank()) {
+                input.setText(incoming); search()
+                results.post { results.requestFocus() }
+            } else {
+                input.requestFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+            }
         }
     }
 

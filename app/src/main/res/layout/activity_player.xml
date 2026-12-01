@@ -16,6 +16,10 @@
     <!-- Info del canal / programa -->
     <include layout="@layout/view_player_banner" />
 
+    <include layout="@layout/view_live_controls" />
+
+    <include layout="@layout/view_next_episode" />
+
     <!-- Lista lateral de canales -->
     <LinearLayout
         android:id="@+id/list_panel"

@@ -479,6 +479,7 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         view.findViewById<Button>(R.id.pf_search).setOnClickListener { TileFactory.startSearch(act) }
         view.findViewById<Button>(R.id.pf_tmdb).setOnClickListener { tmdbDialog() }
         view.findViewById<Button>(R.id.pf_health).setOnClickListener { healthMenu() }
+        view.findViewById<Button>(R.id.pf_backup).setOnClickListener { backupMenu() }
     }
 
     // ---------- Pósters (TMDB) ----------
@@ -586,6 +587,33 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
         }
         ChannelMenu.search(act, null) { act.refreshAll(); updateInfo() }
+    }
+
+    // ---------- Copia de seguridad ----------
+
+    private fun backupMenu() {
+        if (act.isTv()) {
+            AlertDialog.Builder(act)
+                .setCustomTitle(menuTitle(act, "Copia de seguridad", "Guarda listas, favoritos, \"seguir viendo\", guías y ajustes."))
+                .setItems(arrayOf("Hacerla desde el celular (recomendado)", "Compartir el archivo desde este equipo", "Restaurar desde un archivo de este equipo")) { _, w ->
+                    when (w) {
+                        0 -> AlertDialog.Builder(act)
+                            .setTitle("Desde el celular")
+                            .setMessage("1. Entrá a Mis listas en este equipo.\n2. En el celular (misma WiFi) abrí la dirección que aparece arriba.\n3. Usá \"Descargar copia\" o \"Restaurar copia\" al final de la página.")
+                            .setPositiveButton("Ir a Mis listas") { _, _ -> act.startActivity(Intent(act, PlaylistsActivity::class.java)) }
+                            .setNegativeButton("Cerrar", null)
+                            .show()
+                        1 -> act.exportBackup()
+                        2 -> act.importBackup()
+                    }
+                }.show()
+        } else {
+            AlertDialog.Builder(act)
+                .setCustomTitle(menuTitle(act, "Copia de seguridad", "Guarda listas, favoritos, \"seguir viendo\", guías y ajustes."))
+                .setItems(arrayOf("Guardar o compartir una copia", "Restaurar desde un archivo")) { _, w ->
+                    if (w == 0) act.exportBackup() else act.importBackup()
+                }.show()
+        }
     }
 
     // ---------- Control parental ----------

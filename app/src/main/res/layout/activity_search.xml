@@ -7,25 +7,42 @@
     android:paddingHorizontal="24dp"
     android:paddingTop="20dp">
 
-    <EditText
-        android:id="@+id/search_input"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_input"
-        android:drawableStart="@drawable/ic_search"
-        android:drawablePadding="12dp"
-        android:drawableTint="@color/text_dim"
-        android:hint="@string/search_hint"
-        android:imeOptions="actionSearch"
-        android:importantForAutofill="no"
-        android:inputType="text"
-        android:maxLines="1"
-        android:padding="16dp"
-        android:textColor="#FFFFFFFF"
-        android:textColorHint="@color/text_faint"
-        android:textCursorDrawable="@null"
-        android:fontFamily="sans-serif-medium"
-        android:textSize="20sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/search_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:drawableStart="@drawable/ic_search"
+            android:drawablePadding="12dp"
+            android:drawableTint="@color/text_dim"
+            android:hint="@string/search_hint"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:padding="16dp"
+            android:textColor="#FFFFFFFF"
+            android:textColorHint="@color/text_faint"
+            android:textCursorDrawable="@null"
+            android:fontFamily="sans-serif-medium"
+            android:textSize="20sp" />
+
+        <Button
+            android:id="@+id/search_voice"
+            style="@style/PrimaryButton"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginStart="10dp"
+            android:drawableStart="@drawable/ic_mic"
+            android:text="@string/voice" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/search_info"

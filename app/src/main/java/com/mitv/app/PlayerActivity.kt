@@ -23,6 +23,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -58,6 +59,19 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var listAdapter: ChannelRowAdapter
 
     private var urlIndex = 0
+
+    // Pausa en vivo y siguiente episodio
+    private lateinit var liveControls: View
+    private lateinit var lvStatus: TextView
+    private lateinit var lvPlay: android.widget.Button
+    private lateinit var nextEp: View
+    private lateinit var neTitle: TextView
+    private lateinit var neCount: TextView
+    private var nextDismissedFor = -1
+    private val hideControls = Runnable { liveControls.visibility = View.GONE; playerView.requestFocus() }
+    private val tick = object : Runnable {
+        override fun run() { onTick(); handler.postDelayed(this, 1000) }
+    }
     private var firstStart = true
     private val handler = Handler(Looper.getMainLooper())
     private val hideBanner = Runnable { banner.visibility = View.GONE }
@@ -81,6 +95,23 @@ class PlayerActivity : AppCompatActivity() {
         bnProgress = findViewById(R.id.bn_progress)
         bnNext = findViewById(R.id.bn_next)
         bnHint = findViewById(R.id.bn_hint)
+
+        liveControls = findViewById(R.id.live_controls)
+        lvStatus = findViewById(R.id.lv_status)
+        lvPlay = findViewById(R.id.lv_play)
+        lvPlay.setOnClickListener { togglePause(); poke() }
+        findViewById<View>(R.id.lv_back).setOnClickListener { seekLive(-30_000); poke() }
+        findViewById<View>(R.id.lv_fwd).setOnClickListener { seekLive(+30_000); poke() }
+        findViewById<View>(R.id.lv_live).setOnClickListener { goLive(); poke() }
+        findViewById<View>(R.id.lv_list).setOnClickListener { liveControls.visibility = View.GONE; showList() }
+
+        nextEp = findViewById(R.id.next_ep)
+        neTitle = findViewById(R.id.ne_title)
+        neCount = findViewById(R.id.ne_count)
+        findViewById<View>(R.id.ne_play).setOnClickListener { nextEp.visibility = View.GONE; switchTo(PlayerQueue.index + 1) }
+        findViewById<View>(R.id.ne_cancel).setOnClickListener {
+            nextDismissedFor = PlayerQueue.index; nextEp.visibility = View.GONE; playerView.requestFocus()
+        }
         listPanel = findViewById(R.id.list_panel)
         channelList = findViewById(R.id.channel_list)
 
@@ -97,8 +128,12 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (current == null) return
-        val p = ExoPlayer.Builder(this).build()
+        val load = DefaultLoadControl.Builder()
+            .setBackBuffer(10 * 60_000, true)
+            .build()
+        val p = ExoPlayer.Builder(this).setLoadControl(load).build()
         p.addListener(listener)
+        handler.post(tick)
         playerView.player = p
         player = p
         val start = if (firstStart) intent.getLongExtra(EXTRA_START, 0L) else resumePos()
@@ -168,6 +203,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun switchTo(index: Int) {
         if (index == PlayerQueue.index || index !in PlayerQueue.items.indices) return
+        nextEp.visibility = View.GONE
         saveProgress()
         PlayerQueue.index = index
         urlIndex = PlayerQueue.current?.let { Health.bestIndex(it) } ?: 0
@@ -192,6 +228,12 @@ class PlayerActivity : AppCompatActivity() {
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             val e = current ?: return
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                // Estuvo en pausa más de lo que el canal guarda: volvemos al vivo
+                player?.let { it.seekToDefaultPosition(); it.prepare() }
+                toast("Este canal no guarda tanto tiempo; volviste al vivo")
+                return
+            }
             if (urlIndex < e.urls.size - 1) {
                 // Canal duplicado: probamos la otra señal
                 urlIndex++
@@ -209,7 +251,7 @@ class PlayerActivity : AppCompatActivity() {
             if (e.isLive) return
             UserData.clearProgress(this@PlayerActivity, e.url)
             val next = PlayerQueue.items.getOrNull(PlayerQueue.index + 1)
-            if (e.kind == Kind.SERIES && next != null && next.kind == Kind.SERIES) {
+            if (e.kind == Kind.SERIES && next != null && next.kind == Kind.SERIES && nextDismissedFor != PlayerQueue.index) {
                 toast("Siguiente episodio: ${next.name}")
                 switchTo(PlayerQueue.index + 1)
             }
@@ -225,6 +267,21 @@ class PlayerActivity : AppCompatActivity() {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK) { hideList(); return true }
                 return super.dispatchKeyEvent(event)
             }
+            if (liveControls.visibility == View.VISIBLE) {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) { handler.post(hideControls); return true }
+                poke()
+                return super.dispatchKeyEvent(event)
+            }
+            if (nextEp.visibility == View.VISIBLE && event.keyCode == KeyEvent.KEYCODE_BACK) {
+                nextDismissedFor = PlayerQueue.index; nextEp.visibility = View.GONE; return true
+            }
+            if (e.isLive) when (event.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                    togglePause(); showControls(); return true
+                }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> { seekLive(-30_000); showControls(); return true }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekLive(+30_000); showControls(); return true }
+            }
             when (event.keyCode) {
                 KeyEvent.KEYCODE_CHANNEL_UP -> { zap(+1); return true }
                 KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(-1); return true }
@@ -234,14 +291,14 @@ class PlayerActivity : AppCompatActivity() {
                     KeyEvent.KEYCODE_DPAD_UP -> { zap(-1); return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { zap(+1); return true }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
-                    KeyEvent.KEYCODE_NUMPAD_ENTER -> { showList(); return true }
+                    KeyEvent.KEYCODE_NUMPAD_ENTER -> { showControls(); return true }
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
                     KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_MENU -> { showBanner(); return true }
                 }
             }
         }
         if (e != null && e.isLive && event.action == KeyEvent.ACTION_UP &&
-            listPanel.visibility != View.VISIBLE &&
+            listPanel.visibility != View.VISIBLE && liveControls.visibility != View.VISIBLE &&
             event.keyCode in setOf(
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT
@@ -257,7 +314,7 @@ class PlayerActivity : AppCompatActivity() {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                showList(); return true
+                showControls(); return true
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 if (kotlin.math.abs(vy) < kotlin.math.abs(vx) || kotlin.math.abs(vy) < 800) return false
@@ -269,11 +326,92 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         val e = current
-        if (e != null && e.isLive && ::listPanel.isInitialized && listPanel.visibility != View.VISIBLE) {
+        if (e != null && e.isLive && ::listPanel.isInitialized && listPanel.visibility != View.VISIBLE &&
+            liveControls.visibility != View.VISIBLE
+        ) {
             gestures.onTouchEvent(ev)
             return true
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    // ---------- Pausar y retroceder la TV en vivo ----------
+    //  OK abre la barra: Pausar · ◀ 30 s · 30 s ▶ · En vivo · Canales.
+    //  Hasta dónde se puede volver depende de cada canal (lo que guarda su servidor).
+
+    private fun showControls() {
+        if (current?.isLive != true) return
+        liveControls.visibility = View.VISIBLE
+        banner.visibility = View.VISIBLE
+        fillBanner(current!!)
+        updateControls()
+        lvPlay.requestFocus()
+        poke()
+    }
+
+    /** Cada tecla mantiene la barra visible 6 segundos más. */
+    private fun poke() {
+        handler.removeCallbacks(hideControls)
+        handler.postDelayed(hideControls, 6000)
+        handler.removeCallbacks(hideBanner)
+        handler.postDelayed(hideBanner, 6000)
+    }
+
+    private fun togglePause() {
+        val p = player ?: return
+        p.playWhenReady = !p.playWhenReady
+        updateControls()
+    }
+
+    private fun seekLive(delta: Long) {
+        val p = player ?: return
+        val target = (p.currentPosition + delta).coerceAtLeast(0)
+        val dur = p.duration
+        if (dur != C.TIME_UNSET && target >= dur - 5_000) goLive() else p.seekTo(target)
+        updateControls()
+    }
+
+    private fun goLive() {
+        val p = player ?: return
+        p.seekToDefaultPosition()
+        p.playWhenReady = true
+        updateControls()
+    }
+
+    private fun updateControls() {
+        val p = player ?: return
+        val playing = p.playWhenReady
+        lvPlay.text = if (playing) getString(R.string.lv_pause) else "Seguir"
+        lvPlay.setCompoundDrawablesRelativeWithIntrinsicBounds(if (playing) R.drawable.ic_pause else R.drawable.ic_play, 0, 0, 0)
+        val behind = p.currentLiveOffset
+        lvStatus.text = when {
+            !playing -> "En pausa" + if (behind != C.TIME_UNSET && behind > 15_000) "  ·  −${Text.time(behind)}" else ""
+            behind != C.TIME_UNSET && behind > 15_000 -> "−${Text.time(behind)} del vivo"
+            else -> "En vivo"
+        }
+        lvStatus.setTextColor(getColor(if (behind != C.TIME_UNSET && behind > 15_000 || !playing) R.color.gold else R.color.live_red))
+    }
+
+    // ---------- Siguiente episodio en 10 segundos ----------
+
+    private fun onTick() {
+        val p = player ?: return
+        val e = current ?: return
+        if (liveControls.visibility == View.VISIBLE) updateControls()
+        if (e.kind != Kind.SERIES || e.isLive) return
+        val next = PlayerQueue.items.getOrNull(PlayerQueue.index + 1) ?: return
+        if (next.kind != Kind.SERIES || nextDismissedFor == PlayerQueue.index) return
+        val dur = p.duration
+        if (dur == C.TIME_UNSET || dur < 60_000 || !p.isPlaying) return
+        val left = dur - p.currentPosition
+        if (left in 1..10_500) {
+            if (nextEp.visibility != View.VISIBLE) {
+                nextEp.visibility = View.VISIBLE
+                neTitle.text = Library.showOf(next)?.let { Show.episodeLabel(next, it.name) } ?: next.name
+                findViewById<View>(R.id.ne_play).requestFocus()
+            }
+            neCount.text = "Empieza en ${((left + 999) / 1000)} segundos"
+        }
     }
 
     // ---------- Banner con info y guía ----------

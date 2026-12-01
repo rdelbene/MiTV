@@ -69,6 +69,14 @@
             android:textSize="13sp"
             android:visibility="gone" />
         <TextView
+            android:id="@+id/btn_voice"
+            style="@style/TopTab"
+            android:contentDescription="@string/voice"
+            android:drawableStart="@drawable/ic_mic"
+            android:drawablePadding="0dp"
+            android:paddingHorizontal="11dp" />
+
+        <TextView
             android:id="@+id/btn_search"
             style="@style/TopTab"
             android:drawableStart="@drawable/ic_search"

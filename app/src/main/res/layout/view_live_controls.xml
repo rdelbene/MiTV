@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/live_controls"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="top|center_horizontal"
+    android:layout_marginTop="32dp"
+    android:background="@drawable/bg_banner"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="12dp"
+    android:visibility="gone">
+
+    <TextView
+        android:id="@+id/lv_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="10dp"
+        android:drawablePadding="6dp"
+        android:fontFamily="sans-serif-medium"
+        android:minWidth="120dp"
+        android:textColor="@color/text"
+        android:textSize="15sp" />
+
+    <Button android:id="@+id/lv_back" style="@style/GhostButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:drawableStart="@drawable/ic_back30" android:text="@string/lv_back" />
+    <Button android:id="@+id/lv_play" style="@style/PrimaryButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:drawableStart="@drawable/ic_pause" android:text="@string/lv_pause" />
+    <Button android:id="@+id/lv_fwd" style="@style/GhostButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:drawableEnd="@drawable/ic_fwd30" android:text="@string/lv_fwd" />
+    <Button android:id="@+id/lv_live" style="@style/GhostButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:drawableStart="@drawable/ic_dot" android:text="@string/lv_live" />
+    <Button android:id="@+id/lv_list" style="@style/GhostButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:drawableStart="@drawable/ic_list" android:text="@string/lv_list" />
+</LinearLayout>

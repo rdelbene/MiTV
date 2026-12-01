@@ -57,4 +57,14 @@
     <string name="hdr_channels">Canales</string>
     <string name="hdr_preview">Vista previa</string>
     <string name="hdr_settings">Ajustes</string>
+    <string name="lv_back">30 s</string>
+    <string name="lv_fwd">30 s</string>
+    <string name="lv_pause">Pausar</string>
+    <string name="lv_live">En vivo</string>
+    <string name="lv_list">Canales</string>
+    <string name="next_episode">Siguiente episodio</string>
+    <string name="ne_now">Ver ahora</string>
+    <string name="ne_cancel">Cancelar</string>
+    <string name="voice">Voz</string>
+    <string name="pf_backup">Copia de seguridad</string>
 </resources>

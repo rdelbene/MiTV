@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Para instalar las actualizaciones descargadas desde GitHub -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Fila "Seguir viendo" de Google TV -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+    <!-- Búsqueda por voz -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- Es una app de TV: no requiere pantalla táctil y aparece en el launcher de Google TV -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -32,6 +36,17 @@
             android:exported="false" />
 
         <activity
+            android:name=".DeepLinkActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MiTV">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="mitv" android:host="play" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".DetailActivity"
             android:exported="false" />
 
@@ -43,8 +58,13 @@
 
         <activity
             android:name=".SearchActivity"
-            android:exported="false"
-            android:windowSoftInputMode="stateVisible|adjustResize" />
+            android:exported="true"
+            android:windowSoftInputMode="stateVisible|adjustResize" >
+            <intent-filter>
+                <action android:name="android.intent.action.SEARCH" />
+            </intent-filter>
+            <meta-data android:name="android.app.searchable" android:resource="@xml/searchable" />
+        </activity>
 
         <activity
             android:name=".GuideActivity"

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/next_ep"
+    android:layout_width="380dp"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|end"
+    android:layout_margin="32dp"
+    android:background="@drawable/bg_banner"
+    android:orientation="vertical"
+    android:padding="18dp"
+    android:visibility="gone">
+
+    <TextView style="@style/Txt.Overline" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/next_episode" android:textColor="@color/accent" />
+
+    <TextView
+        android:id="@+id/ne_title"
+        style="@style/Txt.Title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="2" />
+
+    <TextView
+        android:id="@+id/ne_count"
+        style="@style/Txt.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <Button android:id="@+id/ne_play" style="@style/PrimaryButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:drawableStart="@drawable/ic_play" android:text="@string/ne_now" />
+        <Button android:id="@+id/ne_cancel" style="@style/GhostButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/ne_cancel" />
+    </LinearLayout>
+</LinearLayout>

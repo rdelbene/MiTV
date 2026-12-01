@@ -25,6 +25,10 @@ object UserData {
     private var favs: MutableSet<String>? = null
     private var progress: LinkedHashMap<String, Progress>? = null
 
+    /** Después de restaurar una copia: volver a leer todo. */
+    @Synchronized
+    fun resetCache() { favs = null; progress = null }
+
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -120,18 +124,21 @@ object UserData {
         val map = progressMap(ctx)
         if (pos < 15_000 || (duration > 0 && pos > duration - 60_000)) {
             if (map.remove(e.url) != null) persist(ctx, map)
+            WatchNext.remove(ctx, e.url)
             return
         }
         map.remove(e.url)
         map[e.url] = Progress(pos, duration, System.currentTimeMillis(), e.copy(urls = listOf(e.url)))
         while (map.size > MAX_PROGRESS) map.remove(map.keys.first())
         persist(ctx, map)
+        WatchNext.update(ctx, e, pos, duration)
     }
 
     @Synchronized
     fun clearProgress(ctx: Context, url: String) {
         val map = progressMap(ctx)
         if (map.remove(url) != null) persist(ctx, map)
+        WatchNext.remove(ctx, url)
     }
 
     /** Lo último que viste primero. Usa los datos actuales de la lista si sigue existiendo. */
