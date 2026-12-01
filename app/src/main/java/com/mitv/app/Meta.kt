@@ -112,8 +112,8 @@ object Meta {
                 ensureLoaded(app)
                 notifyChanged()
                 val key = tmdbKey(app)
-                val shows = Library.shows.take(MAX_SHOWS).filter { it.key !in cache }
-                val movies = if (key.isNotEmpty()) Library.movies.take(MAX_MOVIES).filter { it.key !in cache } else emptyList()
+                val shows = Library.shows.take(MAX_SHOWS).filter { !cache.containsKey(it.key) }
+                val movies = if (key.isNotEmpty()) Library.movies.take(MAX_MOVIES).filter { !cache.containsKey(it.key) } else emptyList()
                 val total = shows.size + movies.size
                 if (total == 0) {
                     status = if (key.isEmpty() && Library.movies.isNotEmpty())
