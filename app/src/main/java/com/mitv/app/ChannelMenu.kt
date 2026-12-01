@@ -24,8 +24,7 @@ object ChannelMenu {
             "🔎  Buscar señal nueva para este canal (máx. 45 s)",
         )
         AlertDialog.Builder(act)
-            .setTitle(e.name)
-            .setMessage(state)
+            .setCustomTitle(menuTitle(act, e.name, state))
             .setItems(opts) { _, w ->
                 when (w) {
                     0 -> {

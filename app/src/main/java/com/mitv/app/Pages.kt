@@ -517,11 +517,13 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             "🙈  Ocultar canales sin señal: " + if (Health.hideDead(act)) "SÍ" else "NO",
         )
         AlertDialog.Builder(act)
-            .setTitle("Canales caídos")
-            .setMessage(
-                (if (act.isTv()) "La app prueba cada canal (en el TV también lo hace sola una vez por día). "
-                else "En el celular la revisión es sólo a pedido, para no gastar batería. ") +
-                    "Los que no responden se marcan \"⚠ Sin señal\"."
+            .setCustomTitle(
+                menuTitle(
+                    act, "Canales caídos",
+                    (if (act.isTv()) "En el TV la revisión también se hace sola una vez por día."
+                    else "En el celular todo es a pedido, para no gastar batería.") +
+                        " Para un canal puntual: mantené apretado el canal."
+                )
             )
             .setItems(opts) { _, w ->
                 when (w) {
