@@ -47,7 +47,7 @@
                 android:maxLines="1"
                 android:textColor="@color/text"
                 android:textSize="17sp"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium" />
 
             <TextView
                 android:id="@+id/live_info_now"
@@ -62,11 +62,13 @@
         <Button
             android:id="@+id/live_btn_full"
             style="@style/GuideChip"
+            android:drawableStart="@drawable/ic_fullscreen"
             android:text="@string/live_full_short" />
 
         <Button
             android:id="@+id/live_btn_guide"
             style="@style/GuideChip"
+            android:drawableStart="@drawable/ic_guide"
             android:text="@string/live_guide" />
     </LinearLayout>
 
@@ -77,7 +79,7 @@
         android:layout_height="3dp"
         android:layout_marginVertical="4dp"
         android:max="100"
-        android:progressTint="@color/accent"
+        android:progressDrawable="@drawable/progress_thin"
         android:visibility="invisible" />
 
     <TextView

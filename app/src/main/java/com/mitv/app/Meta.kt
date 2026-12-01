@@ -24,7 +24,7 @@ data class MetaInfo(
     /** "1946 · ★ 7.4" */
     fun line(): String? = listOfNotNull(
         year?.takeIf { it.isNotBlank() },
-        rating?.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
+        rating?.takeIf { it > 0 }?.let { "%.1f / 10".format(it) },
     ).joinToString("  ·  ").ifEmpty { null }
 }
 

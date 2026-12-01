@@ -29,14 +29,14 @@ object Launcher {
         val fav = UserData.isFav(act, e.key)
         val options = mutableListOf<Pair<String, () -> Unit>>()
         if (prog != null) {
-            options += "▶  Seguir desde ${Text.time(prog.pos)}" to { play(act, e, queue, prog.pos) }
-            options += "⟲  Empezar de nuevo" to {
+            options += "Seguir desde ${Text.time(prog.pos)}" to { play(act, e, queue, prog.pos) }
+            options += "Empezar de nuevo" to {
                 UserData.clearProgress(act, e.url); play(act, e, queue, 0)
             }
         } else {
-            options += "▶  Reproducir" to { play(act, e, queue, 0) }
+            options += "Reproducir" to { play(act, e, queue, 0) }
         }
-        options += (if (fav) "☆  Quitar de favoritos" else "★  Agregar a favoritos") to {
+        options += (if (fav) "Quitar de favoritos" else "Agregar a favoritos") to {
             UserData.toggleFav(act, e.key); onChanged()
         }
         AlertDialog.Builder(act)

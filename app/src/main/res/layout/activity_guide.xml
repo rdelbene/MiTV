@@ -25,14 +25,14 @@
                 android:text="@string/guide_title"
                 android:textColor="@color/text"
                 android:textSize="22sp"
-                android:textStyle="bold" />
+                android:fontFamily="sans-serif-medium" />
 
-            <Button android:id="@+id/btn_guide_fav" style="@style/GuideChip" android:text="@string/guide_fav" />
+            <Button android:id="@+id/btn_guide_fav" style="@style/GuideChip" android:drawableStart="@drawable/ic_star" android:text="@string/guide_fav" />
             <Button android:id="@+id/btn_guide_info" style="@style/GuideChip" android:text="@string/guide_with_info" />
             <Button android:id="@+id/btn_guide_all" style="@style/GuideChip" android:text="@string/guide_all" />
-            <Button android:id="@+id/btn_guide_prev" style="@style/GuideChip" android:layout_marginStart="16dp" android:text="@string/guide_prev" />
-            <Button android:id="@+id/btn_guide_now" style="@style/GuideChip" android:text="@string/guide_now" />
-            <Button android:id="@+id/btn_guide_next" style="@style/GuideChip" android:text="@string/guide_next" />
+            <Button android:id="@+id/btn_guide_prev" style="@style/GuideChip" android:drawableStart="@drawable/ic_chevron_left" android:layout_marginStart="16dp" android:text="@string/guide_prev" />
+            <Button android:id="@+id/btn_guide_now" style="@style/GuideChip" android:drawableStart="@drawable/ic_clock" android:text="@string/guide_now" />
+            <Button android:id="@+id/btn_guide_next" style="@style/GuideChip" android:drawableEnd="@drawable/ic_chevron_right" android:text="@string/guide_next" />
         </LinearLayout>
     </HorizontalScrollView>
 
@@ -54,7 +54,7 @@
             android:maxLines="1"
             android:textColor="@color/text"
             android:textSize="18sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:id="@+id/guide_info_time"
@@ -96,7 +96,7 @@
             android:layout_height="wrap_content"
             android:textColor="@color/text"
             android:textSize="13sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <LinearLayout
             android:id="@+id/guide_header"

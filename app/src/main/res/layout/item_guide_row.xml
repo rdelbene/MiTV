@@ -30,7 +30,7 @@
             android:maxLines="2"
             android:textColor="@color/text"
             android:textSize="12sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
     </LinearLayout>
 
     <LinearLayout

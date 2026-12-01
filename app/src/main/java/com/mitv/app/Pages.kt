@@ -80,37 +80,37 @@ class HomePage(act: HomeActivity) : Page(act) {
         shows.filter { it.logo != null }.shuffled(Random(day + 1)).take(2).forEach { hero += f.heroShow(it) }
         if (hero.isNotEmpty()) rows += Row.Hero(hero.take(6))
 
-        if (cont.isNotEmpty()) rows += Row.Shelf("▶  Seguir viendo", cont.take(20).map { f.continueTile(it) })
+        if (cont.isNotEmpty()) rows += Row.Shelf("Seguir viendo", cont.take(20).map { f.continueTile(it) }, R.drawable.ic_continue)
 
         val recent = UserData.recentChannels(ctx).filter { !Parental.isHidden(ctx, it.group) }
-        if (recent.isNotEmpty()) rows += Row.Shelf("🕘  Canales recientes", recent.map { f.channel(it, recent) })
+        if (recent.isNotEmpty()) rows += Row.Shelf("Canales recientes", recent.map { f.channel(it, recent) }, R.drawable.ic_history)
 
         val favLive = UserData.favorites(ctx, live)
-        if (favLive.isNotEmpty()) rows += Row.Shelf("★  Canales favoritos", favLive.map { f.channel(it, favLive) })
+        if (favLive.isNotEmpty()) rows += Row.Shelf("Canales favoritos", favLive.map { f.channel(it, favLive) }, R.drawable.ic_star)
         val favMovies = UserData.favorites(ctx, movies)
-        if (favMovies.isNotEmpty()) rows += Row.Shelf("★  Películas favoritas", favMovies.map { f.movie(it) })
+        if (favMovies.isNotEmpty()) rows += Row.Shelf("Películas favoritas", favMovies.map { f.movie(it) }, R.drawable.ic_star)
         val favShows = shows.filter { UserData.isFav(ctx, it.key) }
-        if (favShows.isNotEmpty()) rows += Row.Shelf("★  Series favoritas", favShows.map { f.show(it) })
+        if (favShows.isNotEmpty()) rows += Row.Shelf("Series favoritas", favShows.map { f.show(it) }, R.drawable.ic_star)
 
         // Algunas categorías de cada tipo
         Library.groups(live).entries.take(2).forEach { (g, ch) ->
-            rows += Row.Shelf("📺  $g", ch.take(20).map { f.channel(it, ch) } +
-                f.more("Ver todos los canales") { act.openTab(1) })
+            rows += Row.Shelf(g, ch.take(20).map { f.channel(it, ch) } +
+                f.more("Ver todos los canales") { act.openTab(1) }, R.drawable.ic_live)
         }
         Library.groups(movies).entries.take(6).forEach { (g, ms) ->
-            rows += Row.Shelf("🎬  $g", ms.take(15).map { f.movie(it) } +
-                f.more("Ver todo\n$g") { act.openTab(2, g) })
+            rows += Row.Shelf(g, ms.take(15).map { f.movie(it) } +
+                f.more("Ver todo\n$g") { act.openTab(2, g) }, R.drawable.ic_movie)
         }
         if (shows.isNotEmpty()) {
-            rows += Row.Shelf("📼  Series", shows.take(15).map { f.show(it) } +
-                f.more("Ver todas las series") { act.openTab(3) })
+            rows += Row.Shelf("Series", shows.take(15).map { f.show(it) } +
+                f.more("Ver todas las series") { act.openTab(3) }, R.drawable.ic_series)
         }
 
         if (rows.isEmpty()) {
             rows += Row.Shelf(
                 "Empezá acá", listOf(
                     Tile(
-                        title = "☰  Agregar listas", style = TileStyle.MORE,
+                        title = "Agregar listas", style = TileStyle.MORE,
                         onClick = { act.startActivity(Intent(act, PlaylistsActivity::class.java)) },
                     )
                 )
@@ -202,11 +202,11 @@ class LivePage(act: HomeActivity) : Page(act) {
     private fun buildSections() {
         val live = visibleLive()
         val list = mutableListOf(
-            Section("fav", "★  Favoritos"),
-            Section("recent", "🕘  Recientes"),
-            Section("all", "Todos (${live.size})"),
+            Section("fav", "Favoritos", icon = R.drawable.ic_star),
+            Section("recent", "Recientes", icon = R.drawable.ic_history),
+            Section("all", "Todos  ·  ${live.size}", icon = R.drawable.ic_grid),
         )
-        Library.groups(live).forEach { (g, ch) -> list += Section("cat:$g", "$g (${ch.size})") }
+        Library.groups(live).forEach { (g, ch) -> list += Section("cat:$g", "$g  ·  ${ch.size}", icon = R.drawable.ic_folder) }
         val start = when {
             UserData.favorites(act, live).isNotEmpty() -> 0
             UserData.recentChannels(act).isNotEmpty() -> 1
@@ -253,7 +253,7 @@ class LivePage(act: HomeActivity) : Page(act) {
     }
 
     private fun showInfo(e: MediaEntry) {
-        infoName.text = e.name + if (UserData.isFav(act, e.key)) "  ★" else ""
+        infoName.text = e.name
         val (now, next) = Epg.nowNext(e)
         if (now != null) {
             infoNow.text = "Ahora  ${now.range()}   ${now.title}"
@@ -326,6 +326,7 @@ class LiveChannelAdapter(
         val name: TextView = v.findViewById(R.id.lc_name)
         val now: TextView = v.findViewById(R.id.lc_now)
         val bar: ProgressBar = v.findViewById(R.id.lc_progress)
+        val fav: ImageView = v.findViewById(R.id.lc_fav)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -336,12 +337,13 @@ class LiveChannelAdapter(
     override fun onBindViewHolder(h: VH, position: Int) {
         val e = items[position]
         h.num.text = (position + 1).toString()
-        h.name.text = (if (isFav(e)) "★ " else "") + e.name
+        h.name.text = e.name
+        h.fav.visibility = if (isFav(e)) View.VISIBLE else View.GONE
         h.itemView.alpha = if (Health.isDead(e)) 0.45f else 1f
         h.itemView.isActivated = isSelected(position)
         h.logo.load(e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
         val now = Epg.nowNext(e).first
-        h.now.text = if (Health.isDead(e)) "⚠ Sin señal" else now?.title ?: e.group
+        h.now.text = if (Health.isDead(e)) "Sin señal" else now?.title ?: e.group
         h.bar.visibility = if (now == null) View.GONE else View.VISIBLE
         h.bar.progress = now?.progress() ?: 0
         h.itemView.setOnFocusChangeListener { _, has ->
@@ -404,16 +406,16 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         val list = mutableListOf<Section>()
         if (series) {
             val s = shows()
-            list += Section("fav", "★  Favoritas")
-            list += Section("continue", "▶  Seguir viendo")
-            list += Section("all", "Todas (${s.size})")
-            s.groupBy { it.category }.forEach { (c, l) -> list += Section("cat:$c", "$c (${l.size})") }
+            list += Section("fav", "Favoritas", icon = R.drawable.ic_star)
+            list += Section("continue", "Seguir viendo", icon = R.drawable.ic_continue)
+            list += Section("all", "Todas  ·  ${s.size}", icon = R.drawable.ic_grid)
+            s.groupBy { it.category }.forEach { (c, l) -> list += Section("cat:$c", "$c  ·  ${l.size}", icon = R.drawable.ic_folder) }
         } else {
             val m = movies()
-            list += Section("fav", "★  Favoritas")
-            list += Section("continue", "▶  Seguir viendo")
-            list += Section("all", "Todas (${m.size})")
-            Library.groups(m).forEach { (g, l) -> list += Section("cat:$g", "$g (${l.size})") }
+            list += Section("fav", "Favoritas", icon = R.drawable.ic_star)
+            list += Section("continue", "Seguir viendo", icon = R.drawable.ic_continue)
+            list += Section("all", "Todas  ·  ${m.size}", icon = R.drawable.ic_grid)
+            Library.groups(m).forEach { (g, l) -> list += Section("cat:$g", "$g  ·  ${l.size}", icon = R.drawable.ic_folder) }
         }
         sections = list
         val start = list.indexOfFirst { it.id == "all" }
@@ -451,7 +453,7 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
             if (all.isEmpty()) emptyMsg = "No hay películas cargadas.\n\nAgregá \"Películas y series clásicas (Internet Archive)\" en Mi MiTV → Mis listas → Listas sugeridas."
             else if (s.id == "fav") emptyMsg = "Mantené apretado OK sobre una película para agregarla a favoritas."
         }
-        if (Library.errors.isNotEmpty() && result.isEmpty()) emptyMsg += "\n\n⚠ " + Library.errors.joinToString("\n")
+        if (Library.errors.isNotEmpty() && result.isEmpty()) emptyMsg += "\n\nNo se pudo cargar: " + Library.errors.joinToString("\n")
         tiles.submit(result)
         empty.text = if (emptyMsg.isEmpty() && result.isEmpty()) "Nada por acá todavía." else emptyMsg
         empty.visibility = if (result.isEmpty()) View.VISIBLE else View.GONE
@@ -512,9 +514,9 @@ class ProfilePage(act: HomeActivity) : Page(act) {
     private fun healthMenu() {
         val deadCount = Library.live.count { Health.isDead(it) }
         val opts = arrayOf(
-            if (Health.isRunning) "⏹  Detener la revisión (${Health.checked} de ${Health.total})" else "🩺  Revisar todos los canales ahora",
-            if (AltFinder.isRunning) "⏹  Detener la búsqueda de señales" else "🔎  Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
-            "🙈  Ocultar canales sin señal: " + if (Health.hideDead(act)) "SÍ" else "NO",
+            if (Health.isRunning) "Detener la revisión (${Health.checked} de ${Health.total})" else "Revisar todos los canales ahora",
+            if (AltFinder.isRunning) "Detener la búsqueda de señales" else "Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
+            "Ocultar canales sin señal: " + if (Health.hideDead(act)) "Sí" else "No",
         )
         AlertDialog.Builder(act)
             .setCustomTitle(
@@ -546,41 +548,36 @@ class ProfilePage(act: HomeActivity) : Page(act) {
     override fun focusContent() { view.findViewById<View>(R.id.pf_lists).requestFocus() }
 
     private fun updateInfo() {
-        val sb = StringBuilder()
-        sb.append("MiTV v").append(BuildConfig.VERSION_NAME).append("\n\n")
-        sb.append("📺  ").append(Library.live.size).append(" canales\n")
-        sb.append("🎬  ").append(Library.movies.size).append(" películas\n")
-        sb.append("📼  ").append(Library.shows.size).append(" series (")
-            .append(Library.vod.size - Library.movies.size).append(" episodios)\n")
-        if (Library.duplicatesRemoved > 0) sb.append("🧹  ").append(Library.duplicatesRemoved).append(" duplicados quitados\n")
-        sb.append("📋  ").append(Epg.message.ifEmpty { "Guía: sin datos" }).append("\n")
-        sb.append("🩺  ").append(
-            when {
-                Health.isRunning -> "Revisando canales… ${Health.checked} de ${Health.total}"
-                Health.lastSummary.isNotEmpty() -> Health.lastSummary + if (Health.hideDead(act)) " (ocultos)" else ""
-                else -> "Canales sin revisar todavía"
-            }
-        ).append("\n")
-        sb.append("🎞  ").append(
-            Meta.status.ifEmpty { if (Meta.tmdbKey(act).isEmpty()) "Pósters de películas: falta clave TMDB" else "Pósters: listos" }
-        ).append("\n")
-        sb.append("🔒  Control parental: ").append(
-            when {
-                !Parental.hasPin(act) -> "sin PIN"
-                Parental.unlocked -> "desbloqueado"
-                else -> "activo"
-            }
-        ).append("\n")
-        if (Library.errors.isNotEmpty()) sb.append("\n⚠  No se pudo cargar:\n").append(Library.errors.joinToString("\n"))
-        info.text = sb
-    }
-
-    /** Búsqueda de señales para todos los canales caídos (con progreso y botón para detener). */
-    private fun findAlternatives() {
-        if (Library.live.none { Health.isDead(it) }) {
-            toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "Versión" to BuildConfig.VERSION_NAME
+        rows += "Canales" to Library.live.size.toString()
+        rows += "Películas" to Library.movies.size.toString()
+        rows += "Series" to "${Library.shows.size}  (${Library.vod.size - Library.movies.size} episodios)"
+        if (Library.duplicatesRemoved > 0) rows += "Duplicados quitados" to Library.duplicatesRemoved.toString()
+        rows += "Guía" to Epg.message.ifEmpty { "sin datos" }
+        rows += "Canales caídos" to when {
+            Health.isRunning -> "revisando ${Health.checked} de ${Health.total}…"
+            Health.lastSummary.isNotEmpty() -> Health.lastSummary + if (Health.hideDead(act)) " (ocultos)" else ""
+            else -> "sin revisar"
         }
-        ChannelMenu.search(act, null) { act.refreshAll(); updateInfo() }
+        rows += "Pósters" to Meta.status.ifEmpty { if (Meta.tmdbKey(act).isEmpty()) "falta clave TMDB para películas" else "listos" }
+        rows += "Control parental" to when {
+            !Parental.hasPin(act) -> "sin PIN"
+            Parental.unlocked -> "desbloqueado"
+            else -> "activo"
+        }
+        val sb = android.text.SpannableStringBuilder()
+        sb.append("RESUMEN\n\n")
+        sb.setSpan(android.text.style.ForegroundColorSpan(0xFF5E6878.toInt()), 0, 7, 0)
+        sb.setSpan(android.text.style.RelativeSizeSpan(0.8f), 0, 7, 0)
+        rows.forEach { (k, v) ->
+            val s0 = sb.length
+            sb.append(k)
+            sb.setSpan(android.text.style.ForegroundColorSpan(0xFF98A2B3.toInt()), s0, sb.length, 0)
+            sb.append("\n").append(v).append("\n\n")
+        }
+        if (Library.errors.isNotEmpty()) sb.append("No se pudo cargar:\n").append(Library.errors.joinToString("\n"))
+        info.text = sb
     }
 
     // ---------- Control parental ----------
@@ -600,10 +597,10 @@ class ProfilePage(act: HomeActivity) : Page(act) {
 
     private fun parentalMenu() {
         val opts = arrayOf(
-            if (Parental.unlocked) "🔒  Volver a bloquear" else "🔓  Mostrar lo oculto (hasta cerrar la app)",
-            "📂  Elegir categorías ocultas",
-            "🔞  Ocultar automáticamente categorías para adultos: " + if (Parental.blockAdult(act)) "SÍ" else "NO",
-            "🔑  Cambiar PIN",
+            if (Parental.unlocked) "Volver a bloquear" else "Mostrar lo oculto (hasta cerrar la app)",
+            "Elegir categorías ocultas",
+            "Ocultar automáticamente categorías para adultos: " + if (Parental.blockAdult(act)) "Sí" else "No",
+            "Cambiar PIN",
         )
         AlertDialog.Builder(act).setTitle("Control parental").setItems(opts) { _, w ->
             when (w) {

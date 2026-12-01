@@ -14,14 +14,14 @@ object ChannelMenu {
     fun show(act: AppCompatActivity, e: MediaEntry, onChanged: () -> Unit) {
         val fav = UserData.isFav(act, e.key)
         val state = when {
-            Health.isDead(e) -> "⚠ Figuraba sin señal en la última revisión"
+            Health.isDead(e) -> "Sin señal en la última revisión"
             e.urls.size > 1 -> "${e.urls.size} señales disponibles"
             else -> e.group
         }
         val opts = arrayOf(
-            if (fav) "☆  Quitar de favoritos" else "★  Agregar a favoritos",
-            "🩺  Probar si funciona",
-            "🔎  Buscar señal nueva para este canal (máx. 45 s)",
+            if (fav) "Quitar de favoritos" else "Agregar a favoritos",
+            "Probar si funciona",
+            "Buscar señal nueva (máx. 45 s)",
         )
         AlertDialog.Builder(act)
             .setCustomTitle(menuTitle(act, e.name, state))
@@ -29,7 +29,7 @@ object ChannelMenu {
                 when (w) {
                     0 -> {
                         val now = UserData.toggleFav(act, e.key)
-                        toast(act, if (now) "★ Agregado a favoritos" else "Quitado de favoritos")
+                        toast(act, if (now) "Agregado a favoritos" else "Quitado de favoritos")
                         onChanged()
                     }
                     1 -> test(act, e, onChanged)
@@ -52,8 +52,8 @@ object ChannelMenu {
                 if (act.isFinishing) return@runOnUiThread
                 AlertDialog.Builder(act).setTitle(e.name)
                     .setMessage(
-                        if (ok > 0) "✓ Funciona ($ok de ${e.urls.size} señales responden)."
-                        else "⚠ Ninguna señal responde ahora.\n\n¿Buscar una señal nueva para este canal?"
+                        if (ok > 0) "Funciona: $ok de ${e.urls.size} señales responden."
+                        else "Ninguna señal responde ahora.\n\n¿Buscar una señal nueva para este canal?"
                     )
                     .setPositiveButton(if (ok > 0) "Listo" else "Buscar") { _, _ -> if (ok == 0) search(act, e, onChanged) }
                     .setNegativeButton(if (ok > 0) null else "Cerrar", null)

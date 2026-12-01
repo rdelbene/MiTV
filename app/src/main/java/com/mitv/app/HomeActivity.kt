@@ -111,8 +111,8 @@ class HomeActivity : AppCompatActivity() {
     /** "⏳ Revisando canales 120/450 · ⏹" visible mientras hay tareas en segundo plano. */
     private fun updateTaskIndicator() {
         val text = when {
-            Health.isRunning -> "⏳ Revisando canales ${Health.checked}/${Health.total}  ⏹"
-            AltFinder.isRunning -> "⏳ Buscando señales  ⏹"
+            Health.isRunning -> "Revisando ${Health.checked}/${Health.total}"
+            AltFinder.isRunning -> "Buscando señales"
             else -> null
         }
         task.text = text

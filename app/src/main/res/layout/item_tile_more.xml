@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="150dp"
-    android:layout_height="210dp"
-    android:layout_margin="10dp"
+    android:layout_width="148dp"
+    android:layout_height="216dp"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="10dp"
     android:background="@drawable/bg_tile_more"
     android:clickable="true"
     android:focusable="true">
@@ -12,9 +13,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:drawableTop="@drawable/ic_chevron_right"
+        android:drawablePadding="10dp"
+        android:drawableTint="@color/button_text_light"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:padding="12dp"
-        android:textColor="@color/text"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:textColor="@color/button_text_light"
+        android:textSize="14sp" />
 </FrameLayout>

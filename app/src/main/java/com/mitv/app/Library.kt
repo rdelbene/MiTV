@@ -18,8 +18,8 @@ object Library {
 
     /** Resultado de cada lista (para mostrarlo en "Mis listas"). */
     data class Stats(val live: Int, val movies: Int, val episodes: Int, val error: String?) {
-        fun describe(): String = error?.let { "⚠ No se pudo cargar: $it" }
-            ?: "✓ $live canales · $movies películas · $episodes episodios"
+        fun describe(): String = error?.let { "No se pudo cargar: $it" }
+            ?: "$live canales  ·  $movies películas  ·  $episodes episodios"
     }
     @Volatile var stats: Map<String, Stats> = emptyMap(); private set
     @Volatile private var epgUrls: List<String> = emptyList()

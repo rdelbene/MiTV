@@ -7,7 +7,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 /** Ítem de la columna izquierda. action = abre otra pantalla (buscar, guía). */
-data class Section(val id: String, val label: String, val action: Boolean = false)
+data class Section(val id: String, val label: String, val action: Boolean = false, val icon: Int? = null)
 
 class SectionAdapter(
     private val onSelected: (Section) -> Unit,
@@ -38,6 +38,7 @@ class SectionAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val s = items[position]
         holder.text.text = s.label
+        holder.text.setCompoundDrawablesRelativeWithIntrinsicBounds(s.icon ?: 0, 0, 0, 0)
         holder.text.isActivated = position == selected
         val choose = {
             val pos = holder.bindingAdapterPosition

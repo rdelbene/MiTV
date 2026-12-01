@@ -111,11 +111,11 @@ object AltFinder {
                 Library.applyAlternatives(app)
                 val pending = dead.size - fixed
                 result = if (only != null) {
-                    if (fixed > 0) "✓ Se encontró una señal nueva para ${only.name}. Ya quedó guardada: probá abrir el canal."
+                    if (fixed > 0) "Se encontró una señal nueva para ${only.name}. Ya quedó guardada: probá abrir el canal."
                     else if (cancelled) "Búsqueda detenida."
                     else "No se encontró otra señal pública que funcione para ${only.name} en este momento."
                 } else buildString {
-                    append("✓ Se encontró señal para $fixed de ${dead.size} canales caídos.")
+                    append("Se encontró señal para $fixed de ${dead.size} canales caídos.")
                     if (cancelled) append("\nBúsqueda detenida.")
                     else if (System.currentTimeMillis() > deadline) append("\nSe cortó al llegar a los 3 minutos; podés repetirla para seguir.")
                     if (pending > 0) append("\nLos demás no tienen otra señal pública que funcione ahora.")

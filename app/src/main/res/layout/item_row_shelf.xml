@@ -3,16 +3,17 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="6dp">
+    android:paddingTop="12dp">
 
     <TextView
         android:id="@+id/shelf_title"
+        style="@style/Txt.Title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="14dp"
-        android:textColor="@color/text"
-        android:textSize="19sp"
-        android:textStyle="bold" />
+        android:layout_marginStart="16dp"
+        android:drawablePadding="10dp"
+        android:drawableTint="@color/accent"
+        android:gravity="center_vertical" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/shelf_list"
@@ -20,5 +21,5 @@
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingHorizontal="4dp" />
+        android:paddingHorizontal="8dp" />
 </LinearLayout>

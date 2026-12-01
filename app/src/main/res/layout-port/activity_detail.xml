@@ -47,7 +47,7 @@
                     android:maxLines="3"
                     android:textColor="@color/text"
                     android:textSize="22sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/d_meta"
@@ -84,12 +84,14 @@
                 <Button
                     android:id="@+id/d_play"
                     style="@style/PrimaryButton"
+                    android:drawableStart="@drawable/ic_play"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content" />
 
                 <Button
                     android:id="@+id/d_restart"
                     style="@style/GhostButton"
+                    android:drawableStart="@drawable/ic_restart"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -125,7 +127,7 @@
             android:layout_marginTop="10dp"
             android:textColor="@color/text"
             android:textSize="16sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/d_episodes"

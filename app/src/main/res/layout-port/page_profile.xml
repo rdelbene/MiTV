@@ -15,10 +15,12 @@
             <Button
                 android:id="@+id/pf_lists"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_list"
                 android:text="@string/pf_lists" />
             <Button
                 android:id="@+id/pf_guide"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_guide"
                 android:text="@string/pf_guide" />
         </LinearLayout>
         <LinearLayout
@@ -28,10 +30,12 @@
             <Button
                 android:id="@+id/pf_search"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_search"
                 android:text="@string/pf_search" />
             <Button
                 android:id="@+id/pf_tmdb"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_image"
                 android:text="@string/pf_tmdb" />
         </LinearLayout>
         <LinearLayout
@@ -41,10 +45,12 @@
             <Button
                 android:id="@+id/pf_parental"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_lock"
                 android:text="@string/pf_parental" />
             <Button
                 android:id="@+id/pf_health"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_pulse"
                 android:text="@string/pf_health" />
         </LinearLayout>
         <LinearLayout
@@ -54,22 +60,24 @@
             <Button
                 android:id="@+id/pf_reload"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_refresh"
                 android:text="@string/pf_reload" />
             <Button
                 android:id="@+id/pf_update"
                 style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_update"
                 android:text="@string/pf_update" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/profile_info"
+            style="@style/Txt.Subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="8dp"
-            android:background="@drawable/bg_hero_frame"
-            android:lineSpacingExtra="4dp"
-            android:padding="16dp"
-            android:textColor="@color/text"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_card"
+            android:lineSpacingExtra="2dp"
+            android:padding="20dp"
             android:textSize="14sp" />
     </LinearLayout>
 </ScrollView>

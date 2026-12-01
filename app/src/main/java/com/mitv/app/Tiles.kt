@@ -30,6 +30,8 @@ class Tile(
 )
 
 class HeroItem(
+    /** "Película", "Serie", "En vivo" */
+    val kind: String,
     val title: String,
     val subtitle: String,
     val image: String?,
@@ -39,7 +41,7 @@ class HeroItem(
 
 sealed class Row {
     class Hero(val items: List<HeroItem>) : Row()
-    class Shelf(val title: String, val tiles: List<Tile>) : Row()
+    class Shelf(val title: String, val tiles: List<Tile>, val icon: Int? = null) : Row()
 }
 
 // ---------------------------------------------------------------- Tarjetas
@@ -59,6 +61,11 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
         val sub: TextView? = view.findViewById(R.id.tile_sub)
         val bar: ProgressBar? = view.findViewById(R.id.tile_progress)
         val badge: TextView? = view.findViewById(R.id.tile_badge)
+
+        init {
+            // Esquinas redondeadas en pósters y logos
+            view.findViewById<View>(R.id.tile_frame)?.clipToOutline = true
+        }
     }
 
     override fun getItemViewType(position: Int) = items[position].style.ordinal
@@ -85,10 +92,7 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
             it.visibility = if (t.progress == null) View.GONE else View.VISIBLE
             it.progress = t.progress ?: 0
         }
-        holder.badge?.let {
-            it.text = t.badge
-            it.visibility = if (t.badge.isNullOrBlank()) View.GONE else View.VISIBLE
-        }
+        holder.badge?.visibility = if (t.badge.isNullOrBlank()) View.GONE else View.VISIBLE
         holder.image?.load(t.image) {
             crossfade(true)
             placeholder(R.drawable.card_placeholder)
@@ -99,8 +103,8 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
             t.onLongClick?.invoke(); t.onLongClick != null
         }
         holder.itemView.setOnFocusChangeListener { v, hasFocus ->
-            val s = if (hasFocus) 1.08f else 1f
-            v.animate().scaleX(s).scaleY(s).translationZ(if (hasFocus) 8f else 0f).setDuration(140).start()
+            val s = if (hasFocus) 1.07f else 1f
+            v.animate().scaleX(s).scaleY(s).translationZ(if (hasFocus) 12f else 0f).setDuration(160).start()
         }
     }
 }
@@ -138,7 +142,10 @@ class RowsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         val sub: TextView = view.findViewById(R.id.hero_sub)
         val button: Button = view.findViewById(R.id.hero_button)
         val next: Button = view.findViewById(R.id.hero_next)
-        val dots: TextView = view.findViewById(R.id.hero_dots)
+        val kind: TextView = view.findViewById(R.id.hero_kind)
+        val indicator: android.widget.LinearLayout = view.findViewById(R.id.hero_indicator)
+
+        init { view.clipToOutline = true }
         var items: List<HeroItem> = emptyList()
         var index = 0
         private val rotate = object : Runnable {
@@ -163,10 +170,23 @@ class RowsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             if (items.isEmpty()) return
             index = i.mod(items.size)
             val h = items[index]
+            kind.text = h.kind
             title.text = h.title
             sub.text = h.subtitle
             button.text = h.action
-            dots.text = items.indices.joinToString(" ") { if (it == index) "●" else "○" }
+            // Indicador de páginas: barritas
+            indicator.removeAllViews()
+            if (items.size > 1) {
+                val d = itemView.resources.displayMetrics.density
+                items.indices.forEach { i ->
+                    indicator.addView(View(itemView.context).apply {
+                        setBackgroundResource(if (i == index) R.drawable.indicator_on else R.drawable.indicator_off)
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            ((if (i == index) 22 else 8) * d).toInt(), (4 * d).toInt()
+                        ).apply { marginEnd = (5 * d).toInt() }
+                    })
+                }
+            }
             image.load(h.image) {
                 crossfade(true)
                 error(R.drawable.hero_fallback)
@@ -189,6 +209,7 @@ class RowsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             is Row.Shelf -> {
                 val h = holder as ShelfVH
                 h.title.text = r.title
+                h.title.setCompoundDrawablesRelativeWithIntrinsicBounds(r.icon ?: 0, 0, 0, 0)
                 h.adapter.submit(r.tiles)
                 h.list.scrollToPosition(0)
             }
@@ -210,7 +231,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
 
     private fun toggleFav(key: String) {
         val fav = UserData.toggleFav(act, key)
-        toast(if (fav) "★ Agregado a favoritos" else "Quitado de favoritos")
+        toast(if (fav) "Agregado a favoritos" else "Quitado de favoritos")
         onChanged()
     }
 
@@ -219,10 +240,10 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
         val dead = Health.isDead(e)
         return Tile(
             title = e.name,
-            subtitle = if (dead) "⚠ Sin señal" else now?.title ?: e.group,
+            subtitle = if (dead) "Sin señal" else now?.title ?: e.group,
             image = e.logo,
             progress = now?.progress(),
-            badge = if (UserData.isFav(act, e.key)) "★" else null,
+            badge = if (UserData.isFav(act, e.key)) "fav" else null,
             style = TileStyle.LANDSCAPE,
             onClick = { Launcher.play(act, e, queue, 0) },
             onLongClick = { ChannelMenu.show(act, e, onChanged) },
@@ -237,7 +258,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
             subtitle = m?.line() ?: e.name.substringAfter(" · ", "").ifEmpty { null },
             image = m?.poster ?: e.logo,
             progress = p?.percent,
-            badge = if (UserData.isFav(act, e.key)) "★" else null,
+            badge = if (UserData.isFav(act, e.key)) "fav" else null,
             style = TileStyle.POSTER,
             onClick = { DetailActivity.openMovie(act, e) },
             onLongClick = { toggleFav(e.key) },
@@ -248,7 +269,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
         title = s.name,
         subtitle = Meta.get(s.key)?.line() ?: "${s.episodes.size} episodios",
         image = Meta.get(s.key)?.poster ?: s.logo,
-        badge = if (UserData.isFav(act, s.key)) "★" else null,
+        badge = if (UserData.isFav(act, s.key)) "fav" else null,
         style = TileStyle.POSTER,
         onClick = { DetailActivity.openShow(act, s) },
         onLongClick = { toggleFav(s.key) },
@@ -276,18 +297,20 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
     fun heroMovie(e: MediaEntry) = HeroItem(
         title = e.name.substringBefore(" · "),
         subtitle = Meta.get(e.key)?.let { m -> listOfNotNull(m.line(), m.overview?.take(160)).joinToString("\n") }
-            ?: "Película · ${e.group}",
+            ?: e.group,
         image = Meta.get(e.key)?.let { it.backdrop ?: it.poster } ?: e.logo,
-        action = UserData.getProgress(act, e.url)?.let { "▶  Seguir desde ${Text.time(it.pos)}" } ?: "▶  Ver ahora",
+        kind = "Película",
+        action = UserData.getProgress(act, e.url)?.let { "Seguir desde ${Text.time(it.pos)}" } ?: "Ver ahora",
         onClick = { DetailActivity.openMovie(act, e) },
     )
 
     fun heroShow(s: Show) = HeroItem(
         title = s.name,
         subtitle = Meta.get(s.key)?.overview?.take(160)
-            ?: "Serie · ${s.seasons.size} temporada(s) · ${s.episodes.size} episodios",
+            ?: "${s.seasons.size} temporada(s)  ·  ${s.episodes.size} episodios",
         image = Meta.get(s.key)?.let { it.backdrop ?: it.poster } ?: s.logo,
-        action = "▶  Ver serie",
+        kind = "Serie",
+        action = "Ver serie",
         onClick = { DetailActivity.openShow(act, s) },
     )
 
@@ -295,9 +318,10 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
         val now = Epg.nowNext(e).first
         return HeroItem(
             title = e.name,
-            subtitle = "En vivo · " + (now?.let { "${it.range()}  ${it.title}" } ?: e.group),
+            subtitle = now?.let { "Ahora  ${it.range()}  ·  ${it.title}" } ?: e.group,
             image = e.logo,
-            action = "▶  Ver canal",
+            kind = "En vivo",
+            action = "Ver canal",
             onClick = { Launcher.play(act, e, queue, 0) },
         )
     }

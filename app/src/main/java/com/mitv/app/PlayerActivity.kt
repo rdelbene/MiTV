@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
 
 /**
  * Reproductor.
@@ -43,7 +44,15 @@ class PlayerActivity : AppCompatActivity() {
 
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
-    private lateinit var banner: TextView
+    private lateinit var banner: View
+    private lateinit var bnLogo: android.widget.ImageView
+    private lateinit var bnNum: TextView
+    private lateinit var bnTitle: TextView
+    private lateinit var bnFav: View
+    private lateinit var bnNow: TextView
+    private lateinit var bnProgress: android.widget.ProgressBar
+    private lateinit var bnNext: TextView
+    private lateinit var bnHint: TextView
     private lateinit var listPanel: View
     private lateinit var channelList: RecyclerView
     private lateinit var listAdapter: ChannelRowAdapter
@@ -64,6 +73,14 @@ class PlayerActivity : AppCompatActivity() {
 
         playerView = findViewById(R.id.player_view)
         banner = findViewById(R.id.banner)
+        bnLogo = findViewById(R.id.bn_logo)
+        bnNum = findViewById(R.id.bn_num)
+        bnTitle = findViewById(R.id.bn_title)
+        bnFav = findViewById(R.id.bn_fav)
+        bnNow = findViewById(R.id.bn_now)
+        bnProgress = findViewById(R.id.bn_progress)
+        bnNext = findViewById(R.id.bn_next)
+        bnHint = findViewById(R.id.bn_hint)
         listPanel = findViewById(R.id.list_panel)
         channelList = findViewById(R.id.channel_list)
 
@@ -117,7 +134,8 @@ class PlayerActivity : AppCompatActivity() {
         }
         // Internet Archive: buscamos el archivo de video recién ahora
         player?.stop()
-        banner.text = "Cargando \"${e.title}\"…"
+        fillBanner(e)
+        bnNow.text = "Cargando…"
         banner.visibility = View.VISIBLE
         handler.removeCallbacks(hideBanner)
         lifecycleScope.launch {
@@ -262,26 +280,43 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun showBanner() {
         val e = current ?: return
-        val sb = StringBuilder()
-        val num = PlayerQueue.index + 1
-        if (PlayerQueue.items.size > 1) sb.append(num).append("  ")
-        sb.append(e.title)
-        if (UserData.isFav(this, e.key)) sb.append("  ★")
-        if (e.isLive) {
-            val (now, next) = Epg.nowNext(e)
-            if (now != null) sb.append("\nAhora  ").append(now.range()).append("  ").append(now.title)
-            if (next != null) sb.append("\nDespués  ").append(next.range()).append("  ").append(next.title)
-            if (e.urls.size > 1) sb.append("\nSeñal ${urlIndex + 1} de ${e.urls.size}")
-            if (Health.isDead(e)) sb.append("\n⚠ Este canal figuraba sin señal en la última revisión")
-            sb.append(if (playerView.isInTouchMode) "\nDeslizá ↑↓ para cambiar de canal  ·  tocá para ver la lista"
-                else "\n▲▼ cambiar canal   ·   OK lista de canales")
-        } else if (e.kind == Kind.SERIES) {
-            sb.append("\nCH+ / CH−  episodio siguiente / anterior")
-        }
-        banner.text = sb
+        fillBanner(e)
         banner.visibility = View.VISIBLE
         handler.removeCallbacks(hideBanner)
         handler.postDelayed(hideBanner, 5000)
+    }
+
+    /** Logo, número, nombre, programa actual con progreso, el siguiente y una ayuda de teclas. */
+    private fun fillBanner(e: MediaEntry) {
+        bnLogo.load(Meta.get(e.key)?.poster ?: e.logo) {
+            placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder)
+        }
+        bnNum.text = if (PlayerQueue.items.size > 1 && e.isLive) (PlayerQueue.index + 1).toString() else ""
+        bnNum.visibility = if (bnNum.text.isEmpty()) View.GONE else View.VISIBLE
+        bnTitle.text = e.title
+        bnFav.visibility = if (UserData.isFav(this, e.key)) View.VISIBLE else View.GONE
+        val touch = playerView.isInTouchMode
+        if (e.isLive) {
+            val (now, next) = Epg.nowNext(e)
+            bnNow.text = when {
+                now != null -> "${now.range()}   ${now.title}"
+                Health.isDead(e) -> "Sin señal en la última revisión"
+                else -> e.group
+            }
+            bnProgress.visibility = if (now != null) View.VISIBLE else View.GONE
+            bnProgress.progress = now?.progress() ?: 0
+            bnNext.text = next?.let { "Después   ${it.range()}   ${it.title}" }
+                ?: if (e.urls.size > 1) "Señal ${urlIndex + 1} de ${e.urls.size}" else ""
+            bnHint.text = if (touch) "Deslizá ↑ ↓ para cambiar de canal  ·  tocá para ver la lista"
+            else "▲ ▼  cambiar canal     OK  lista de canales     ◀ ▶  información"
+        } else {
+            bnNow.text = e.group
+            bnProgress.visibility = View.GONE
+            bnNext.text = ""
+            bnHint.text = if (e.kind == Kind.SERIES && !touch) "CH+ / CH−  episodio siguiente / anterior" else ""
+        }
+        bnNext.visibility = if (bnNext.text.isEmpty()) View.GONE else View.VISIBLE
+        bnHint.visibility = if (bnHint.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     // ---------- Lista lateral de canales ----------

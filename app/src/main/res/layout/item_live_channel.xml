@@ -1,68 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="62dp"
     android:layout_marginVertical="2dp"
-    android:background="@drawable/bg_category"
+    android:background="@drawable/bg_row"
     android:clickable="true"
     android:focusable="true"
     android:longClickable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="10dp"
-    android:paddingVertical="6dp">
+    android:paddingStart="6dp"
+    android:paddingEnd="12dp">
 
     <TextView
         android:id="@+id/lc_num"
-        android:layout_width="32dp"
+        android:layout_width="34dp"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="@color/text_dim"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="end"
+        android:textColor="@color/text_faint"
         android:textSize="13sp" />
 
     <ImageView
         android:id="@+id/lc_logo"
-        android:layout_width="56dp"
-        android:layout_height="34dp"
-        android:layout_marginHorizontal="8dp"
+        android:layout_width="64dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="10dp"
         android:background="@drawable/bg_logo_box"
         android:contentDescription="@null"
-        android:padding="3dp"
+        android:padding="5dp"
         android:scaleType="fitCenter" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/lc_name"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/lc_name"
+                style="@style/Txt.Subtitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1" />
+
+            <ImageView
+                android:id="@+id/lc_fav"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_star_filled"
+                android:tint="@color/gold"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/lc_now"
+            style="@style/Txt.Caption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_dim"
-            android:textSize="12sp" />
+            android:maxLines="1" />
 
         <ProgressBar
             android:id="@+id/lc_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="3dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:max="100"
-            android:progressTint="@color/accent"
+            android:progressDrawable="@drawable/progress_thin"
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

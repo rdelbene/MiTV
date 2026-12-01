@@ -111,7 +111,7 @@ class DetailActivity : AppCompatActivity() {
         poster.load(m?.poster ?: e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
         backdrop.load(m?.backdrop ?: m?.poster ?: e.logo) { error(R.drawable.hero_fallback) }
         val p = UserData.getProgress(this, e.url)
-        btnPlay.text = if (p != null) "▶  Seguir desde ${Text.time(p.pos)}" else "▶  Reproducir"
+        btnPlay.text = if (p != null) "Seguir desde ${Text.time(p.pos)}" else "Reproducir"
         btnPlay.setOnClickListener {
             Launcher.play(this, e, listOf(e), UserData.getProgress(this, e.url)?.pos ?: 0)
         }
@@ -147,10 +147,10 @@ class DetailActivity : AppCompatActivity() {
         val inProgress = s.episodes.firstOrNull { UserData.getProgress(this, it.url) != null }
         val target = inProgress ?: s.episodes.first()
         val p = inProgress?.let { UserData.getProgress(this, it.url) }
-        btnPlay.text = if (p != null) "▶  Seguir: ${Show.episodeLabel(target, s.name).take(28)}" else "▶  Ver desde el principio"
+        btnPlay.text = if (p != null) "Seguir: ${Show.episodeLabel(target, s.name).take(28)}" else "Ver desde el principio"
         btnPlay.setOnClickListener { playEpisode(target, s.episodes) }
         btnRestart.visibility = if (p != null) View.VISIBLE else View.GONE
-        btnRestart.text = "⟲  Empezar el episodio de nuevo"
+        btnRestart.text = "Empezar de nuevo"
         btnRestart.setOnClickListener {
             UserData.clearProgress(this, target.url); Launcher.play(this, target, s.episodes, 0)
         }
@@ -180,7 +180,13 @@ class DetailActivity : AppCompatActivity() {
     }
 
     private fun bindFav(key: String) {
-        fun label() { btnFav.text = if (UserData.isFav(this, key)) "★  En favoritos" else "☆  Agregar a favoritos" }
+        fun label() {
+            val fav = UserData.isFav(this, key)
+            btnFav.text = if (fav) "En favoritos" else "Favoritos"
+            btnFav.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                if (fav) R.drawable.ic_star_filled else R.drawable.ic_star, 0, 0, 0
+            )
+        }
         label()
         btnFav.setOnClickListener { UserData.toggleFav(this, key); label() }
     }

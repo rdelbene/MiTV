@@ -237,7 +237,7 @@ class GuideActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(h: VH, position: Int) {
             val e = items[position]
-            h.name.text = "${position + 1}  " + (if (UserData.isFav(this@GuideActivity, e.key)) "★ " else "") + e.name
+            h.name.text = "${position + 1}  " + (if (UserData.isFav(this@GuideActivity, e.key)) "• " else "") + e.name
             h.logo.load(e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
             h.cells.removeAllViews()
 

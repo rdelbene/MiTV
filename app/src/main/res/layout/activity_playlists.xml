@@ -12,7 +12,7 @@
         android:text="@string/my_lists"
         android:textColor="@color/text"
         android:textSize="28sp"
-        android:textStyle="bold" />
+        android:fontFamily="sans-serif-medium" />
 
     <!-- Dirección para cargar listas desde el celular -->
     <TextView
