@@ -23,6 +23,13 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/task_indicator"
+            style="@style/TopTab"
+            android:textColor="@color/gold"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/btn_search"
             style="@style/TopTab"
             android:text="@string/tab_search" />

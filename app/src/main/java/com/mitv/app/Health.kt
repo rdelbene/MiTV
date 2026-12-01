@@ -50,6 +50,14 @@ object Health {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     val isRunning get() = running.get()
+    @Volatile private var cancelled = false
+    @Volatile private var pool: java.util.concurrent.ExecutorService? = null
+
+    /** Detiene la revisión en curso (lo ya revisado se guarda). */
+    fun cancel() {
+        cancelled = true
+        pool?.shutdownNow()
+    }
 
     fun hideDead(ctx: Context) = prefs(ctx).getBoolean(KEY_HIDE, false)
     fun setHideDead(ctx: Context, hide: Boolean) = prefs(ctx).edit().putBoolean(KEY_HIDE, hide).apply()
@@ -107,15 +115,16 @@ object Health {
         if (urls.isEmpty() || !running.compareAndSet(false, true)) return
         total = urls.size
         checked = 0
+        cancelled = false
         notifyChanged()
         thread(isDaemon = true, name = "mitv-health") {
-            val pool = Executors.newFixedThreadPool(8)
+            val pool = Executors.newFixedThreadPool(8).also { this.pool = it }
             val count = AtomicInteger(0)
             val deadline = System.currentTimeMillis() + 5 * 60_000L   // nunca más de 5 minutos
             try {
                 urls.forEach { url ->
                     pool.execute {
-                        if (System.currentTimeMillis() > deadline) return@execute
+                        if (cancelled || System.currentTimeMillis() > deadline) return@execute
                         status[url] = probe(url)
                         val n = count.incrementAndGet()
                         checked = n
@@ -129,6 +138,8 @@ object Health {
                 lastSummary = summary()
             } catch (_: Exception) {
             } finally {
+                if (cancelled) { save(app); lastSummary = summary() }
+                this.pool = null
                 running.set(false)
                 notifyChanged()
             }

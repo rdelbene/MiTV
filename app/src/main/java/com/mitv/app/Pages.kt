@@ -512,8 +512,8 @@ class ProfilePage(act: HomeActivity) : Page(act) {
     private fun healthMenu() {
         val deadCount = Library.live.count { Health.isDead(it) }
         val opts = arrayOf(
-            if (Health.isRunning) "⏳  Revisando… (${Health.checked} de ${Health.total})" else "🩺  Revisar todos los canales ahora",
-            "🔎  Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
+            if (Health.isRunning) "⏹  Detener la revisión (${Health.checked} de ${Health.total})" else "🩺  Revisar todos los canales ahora",
+            if (AltFinder.isRunning) "⏹  Detener la búsqueda de señales" else "🔎  Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
             "🙈  Ocultar canales sin señal: " + if (Health.hideDead(act)) "SÍ" else "NO",
         )
         AlertDialog.Builder(act)
@@ -527,10 +527,12 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             )
             .setItems(opts) { _, w ->
                 when (w) {
-                    0 -> if (!Health.isRunning) {
+                    0 -> if (Health.isRunning) {
+                        Health.cancel(); toast("Revisión detenida")
+                    } else {
                         Health.checkAll(act); toast("Revisando canales en segundo plano…")
                     }
-                    1 -> findAlternatives()
+                    1 -> if (AltFinder.isRunning) { AltFinder.cancel(); toast("Búsqueda detenida") } else findAlternatives()
                     2 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
                 }
                 updateInfo()

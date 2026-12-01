@@ -25,6 +25,7 @@ class HomeActivity : AppCompatActivity() {
     private lateinit var content: FrameLayout
     private lateinit var tabs: List<TextView>
     private lateinit var clock: TextView
+    private lateinit var task: TextView
     private val pages = arrayOfNulls<Page>(5)
     private var currentTab = -1
     private val handler = Handler(Looper.getMainLooper())
@@ -37,13 +38,18 @@ class HomeActivity : AppCompatActivity() {
     }
     private val epgListener: () -> Unit = { pages.forEach { it?.onEpgChanged() } }
     /** Pósters nuevos o revisión de canales: actualiza el resumen; el resto se ve al volver a la pestaña. */
-    private val statusListener: () -> Unit = { (pages[4] as? ProfilePage)?.refresh(false) }
+    private val statusListener: () -> Unit = {
+        (pages[4] as? ProfilePage)?.refresh(false)
+        updateTaskIndicator()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_home)
         content = findViewById(R.id.page_container)
         clock = findViewById(R.id.clock)
+        task = findViewById(R.id.task_indicator)
+        task.setOnClickListener { confirmStopTasks() }
         tabs = listOf(
             findViewById(R.id.tab_home),
             findViewById(R.id.tab_live),
@@ -78,6 +84,7 @@ class HomeActivity : AppCompatActivity() {
         Epg.addListener(epgListener)
         Meta.addListener(statusListener)
         Health.addListener(statusListener)
+        AltFinder.addListener(statusListener)
         if (savedInstanceState == null) Updater.check(this, silent = true)
         showTab(0)
         tabs[0].requestFocus()
@@ -86,6 +93,7 @@ class HomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         handler.post(tickClock)
+        updateTaskIndicator()
         lifecycleScope.launch {
             val changed = Library.load(this@HomeActivity)
             if (changed && Library.errors.isNotEmpty()) {
@@ -100,6 +108,29 @@ class HomeActivity : AppCompatActivity() {
         pages.getOrNull(currentTab)?.onShow()
     }
 
+    /** "⏳ Revisando canales 120/450 · ⏹" visible mientras hay tareas en segundo plano. */
+    private fun updateTaskIndicator() {
+        val text = when {
+            Health.isRunning -> "⏳ Revisando canales ${Health.checked}/${Health.total}  ⏹"
+            AltFinder.isRunning -> "⏳ Buscando señales  ⏹"
+            else -> null
+        }
+        task.text = text
+        task.visibility = if (text == null) View.GONE else View.VISIBLE
+    }
+
+    private fun confirmStopTasks() {
+        AlertDialog.Builder(this)
+            .setTitle("¿Detener la tarea en segundo plano?")
+            .setPositiveButton("Detener") { _, _ ->
+                if (Health.isRunning) Health.cancel()
+                if (AltFinder.isRunning) AltFinder.cancel()
+                Toast.makeText(this, "Detenido", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Seguir", null)
+            .show()
+    }
+
     override fun onPause() {
         handler.removeCallbacks(tickClock)
         pages.getOrNull(currentTab)?.onHide()
@@ -110,6 +141,7 @@ class HomeActivity : AppCompatActivity() {
         Epg.removeListener(epgListener)
         Meta.removeListener(statusListener)
         Health.removeListener(statusListener)
+        AltFinder.removeListener(statusListener)
         pages.forEach { it?.onDestroy() }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
