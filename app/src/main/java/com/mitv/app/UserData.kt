@@ -9,6 +9,8 @@ object UserData {
     private const val KEY_FAVS = "favorites"
     private const val KEY_PROGRESS = "progress"
     private const val MAX_PROGRESS = 60
+    private const val KEY_RECENT = "recent_channels"
+    private const val MAX_RECENT = 15
 
     data class Progress(
         val pos: Long,
@@ -46,6 +48,28 @@ object UserData {
 
     fun favorites(ctx: Context, entries: List<MediaEntry>): List<MediaEntry> =
         entries.filter { isFav(ctx, it.key) }
+
+    // ---------- Canales recientes ----------
+
+    @Synchronized
+    fun addRecentChannel(ctx: Context, e: MediaEntry) {
+        if (!e.isLive) return
+        val list = recentKeys(ctx).toMutableList()
+        list.remove(e.key)
+        list.add(0, e.key)
+        prefs(ctx).edit().putString(KEY_RECENT, list.take(MAX_RECENT).joinToString("\n")).apply()
+    }
+
+    @Synchronized
+    fun recentKeys(ctx: Context): List<String> =
+        (prefs(ctx).getString(KEY_RECENT, "") ?: "").lines().filter { it.isNotBlank() }
+
+    fun recentChannels(ctx: Context): List<MediaEntry> {
+        val byKey = Library.live.associateBy { it.key }
+        return recentKeys(ctx).mapNotNull { byKey[it] }
+    }
+
+    fun lastChannel(ctx: Context): MediaEntry? = recentChannels(ctx).firstOrNull()
 
     // ---------- Continuar viendo ----------
 

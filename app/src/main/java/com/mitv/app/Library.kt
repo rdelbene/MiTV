@@ -12,6 +12,8 @@ object Library {
     @Volatile var live: List<MediaEntry> = emptyList(); private set
     @Volatile var vod: List<MediaEntry> = emptyList(); private set
     @Volatile var errors: List<String> = emptyList(); private set
+    @Volatile var shows: List<Show> = emptyList(); private set
+    @Volatile private var showByKey: Map<String, Show> = emptyMap()
     @Volatile var duplicatesRemoved = 0; private set
 
     /** Resultado de cada lista (para mostrarlo en "Mis listas"). */
@@ -60,6 +62,8 @@ object Library {
         duplicatesRemoved = all.size - unique.size
         live = unique.filter { it.isLive }
         vod = unique.filter { !it.isLive }
+        shows = Show.build(unique.filter { it.kind == Kind.SERIES })
+        showByKey = shows.associateBy { it.key }
         errors = errs
         epgUrls = epg.toList()
         signature = sig
@@ -106,6 +110,20 @@ object Library {
             // Primero los que empiezan con lo buscado
             if (Text.norm(e.name).startsWith(words[0])) 0 else 1
         }
+    }
+
+    val movies: List<MediaEntry> get() = vod.filter { it.kind == Kind.MOVIE }
+
+    fun show(key: String): Show? = showByKey[key]
+
+    /** La serie a la que pertenece un episodio. */
+    fun showOf(e: MediaEntry): Show? = showByKey[Show.keyFor(Show.nameOf(e))]
+
+    fun searchShows(query: String): List<Show> {
+        val q = Text.norm(query)
+        if (q.isEmpty()) return emptyList()
+        return shows.filter { q in Text.norm(it.name) || q in Text.norm(it.category) }
+            .sortedBy { if (Text.norm(it.name).startsWith(q)) 0 else 1 }
     }
 
     fun byKey(key: String): MediaEntry? =

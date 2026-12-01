@@ -138,6 +138,7 @@ class PlayerActivity : AppCompatActivity() {
             "m3u8" in lower -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
             ".mpd" in lower -> builder.setMimeType(MimeTypes.APPLICATION_MPD)
         }
+        if (e.isLive) UserData.addRecentChannel(this, e)
         playerView.useController = !e.isLive
         if (e.isLive) playerView.hideController()
         p.setMediaItem(builder.build(), startPos)

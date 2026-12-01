@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:padding="24dp">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1.3"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/pf_lists"
+                style="@style/ProfileButton"
+                android:text="@string/pf_lists" />
+            <Button
+                android:id="@+id/pf_guide"
+                style="@style/ProfileButton"
+                android:text="@string/pf_guide" />
+            <Button
+                android:id="@+id/pf_search"
+                style="@style/ProfileButton"
+                android:text="@string/pf_search" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/pf_parental"
+                style="@style/ProfileButton"
+                android:text="@string/pf_parental" />
+            <Button
+                android:id="@+id/pf_reload"
+                style="@style/ProfileButton"
+                android:text="@string/pf_reload" />
+            <Button
+                android:id="@+id/pf_update"
+                style="@style/ProfileButton"
+                android:text="@string/pf_update" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/profile_info"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="24dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_hero_frame"
+        android:lineSpacingExtra="4dp"
+        android:padding="20dp"
+        android:textColor="@color/text"
+        android:textSize="15sp" />
+</LinearLayout>

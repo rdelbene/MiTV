@@ -1,0 +1,215 @@
+package com.mitv.app
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import kotlinx.coroutines.launch
+
+/** Ficha de una película o de una serie (con temporadas y episodios). */
+class DetailActivity : AppCompatActivity() {
+
+    companion object {
+        private const val EXTRA_KEY = "key"
+        private const val EXTRA_SHOW = "show"
+
+        fun openMovie(ctx: Context, e: MediaEntry) = ctx.startActivity(
+            Intent(ctx, DetailActivity::class.java).putExtra(EXTRA_KEY, e.key).putExtra(EXTRA_SHOW, false)
+        )
+
+        fun openShow(ctx: Context, s: Show) = ctx.startActivity(
+            Intent(ctx, DetailActivity::class.java).putExtra(EXTRA_KEY, s.key).putExtra(EXTRA_SHOW, true)
+        )
+    }
+
+    private lateinit var poster: ImageView
+    private lateinit var backdrop: ImageView
+    private lateinit var title: TextView
+    private lateinit var meta: TextView
+    private lateinit var btnPlay: Button
+    private lateinit var btnRestart: Button
+    private lateinit var btnFav: Button
+    private lateinit var seasonsRow: LinearLayout
+    private lateinit var episodesTitle: TextView
+    private lateinit var episodes: RecyclerView
+    private lateinit var related: RecyclerView
+    private val episodeAdapter = EpisodeAdapter { e, list -> playEpisode(e, list) }
+    private val relatedAdapter = TileAdapter()
+
+    private var movie: MediaEntry? = null
+    private var show: Show? = null
+    private var season = 1
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_detail)
+        poster = findViewById(R.id.d_poster)
+        backdrop = findViewById(R.id.d_backdrop)
+        title = findViewById(R.id.d_title)
+        meta = findViewById(R.id.d_meta)
+        btnPlay = findViewById(R.id.d_play)
+        btnRestart = findViewById(R.id.d_restart)
+        btnFav = findViewById(R.id.d_fav)
+        seasonsRow = findViewById(R.id.d_seasons)
+        episodesTitle = findViewById(R.id.d_episodes_title)
+        episodes = findViewById(R.id.d_episodes)
+        related = findViewById(R.id.d_related)
+
+        episodes.layoutManager = LinearLayoutManager(this)
+        episodes.adapter = episodeAdapter
+        related.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        related.adapter = relatedAdapter
+
+        lifecycleScope.launch {
+            if (Library.isEmpty) Library.load(this@DetailActivity)
+            val key = intent.getStringExtra(EXTRA_KEY).orEmpty()
+            if (intent.getBooleanExtra(EXTRA_SHOW, false)) show = Library.show(key)
+            else movie = Library.byKey(key)
+            if (movie == null && show == null) {
+                Toast.makeText(this@DetailActivity, "Este título ya no está en tus listas", Toast.LENGTH_LONG).show()
+                finish(); return@launch
+            }
+            bind()
+            btnPlay.requestFocus()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (movie != null || show != null) bind()   // actualiza progreso al volver del reproductor
+    }
+
+    private fun bind() {
+        movie?.let { bindMovie(it) }
+        show?.let { bindShow(it) }
+    }
+
+    // ---------- Película ----------
+
+    private fun bindMovie(e: MediaEntry) {
+        title.text = e.name
+        meta.text = "Película  ·  ${e.group}"
+        poster.load(e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
+        backdrop.load(e.logo) { error(R.drawable.hero_fallback) }
+        val p = UserData.getProgress(this, e.url)
+        btnPlay.text = if (p != null) "▶  Seguir desde ${Text.time(p.pos)}" else "▶  Reproducir"
+        btnPlay.setOnClickListener {
+            Launcher.play(this, e, listOf(e), UserData.getProgress(this, e.url)?.pos ?: 0)
+        }
+        btnRestart.visibility = if (p != null) View.VISIBLE else View.GONE
+        btnRestart.setOnClickListener {
+            UserData.clearProgress(this, e.url); Launcher.play(this, e, listOf(e), 0)
+        }
+        bindFav(e.key)
+        seasonsRow.visibility = View.GONE
+        episodesTitle.text = "Más en ${e.group}"
+        episodes.visibility = View.GONE
+        related.visibility = View.VISIBLE
+        val f = TileFactory(this) { bind() }
+        relatedAdapter.submit(
+            Parental.visible(this, Library.movies).filter { it.group == e.group && it.key != e.key }
+                .take(20).map { f.movie(it) }
+        )
+    }
+
+    // ---------- Serie ----------
+
+    private fun bindShow(s: Show) {
+        title.text = s.name
+        meta.text = "Serie  ·  ${s.category}  ·  ${s.seasons.size} temporada(s)  ·  ${s.episodes.size} episodios"
+        poster.load(s.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
+        backdrop.load(s.logo) { error(R.drawable.hero_fallback) }
+
+        // Dónde seguir: el último episodio a medias, o el siguiente al último terminado
+        val inProgress = s.episodes.firstOrNull { UserData.getProgress(this, it.url) != null }
+        val target = inProgress ?: s.episodes.first()
+        val p = inProgress?.let { UserData.getProgress(this, it.url) }
+        btnPlay.text = if (p != null) "▶  Seguir: ${Show.episodeLabel(target, s.name).take(28)}" else "▶  Ver desde el principio"
+        btnPlay.setOnClickListener { playEpisode(target, s.episodes) }
+        btnRestart.visibility = if (p != null) View.VISIBLE else View.GONE
+        btnRestart.text = "⟲  Empezar el episodio de nuevo"
+        btnRestart.setOnClickListener {
+            UserData.clearProgress(this, target.url); Launcher.play(this, target, s.episodes, 0)
+        }
+        bindFav(s.key)
+
+        val seasons = s.seasons
+        if (season !in seasons) season = Show.season(target)
+        related.visibility = View.GONE
+        episodes.visibility = View.VISIBLE
+        seasonsRow.removeAllViews()
+        if (seasons.size > 1) {
+            seasonsRow.visibility = View.VISIBLE
+            for (n in seasons) {
+                val b = LayoutInflater.from(this).inflate(R.layout.item_season_chip, seasonsRow, false) as Button
+                b.text = "Temporada $n"
+                b.isActivated = n == season
+                b.setOnClickListener { season = n; bindShow(s) }
+                seasonsRow.addView(b)
+            }
+        } else seasonsRow.visibility = View.GONE
+        episodesTitle.text = if (seasons.size > 1) "Episodios · Temporada $season" else "Episodios"
+        episodeAdapter.submit(s.episodesOf(season), s.name, s.episodes)
+    }
+
+    private fun playEpisode(e: MediaEntry, queue: List<MediaEntry>) {
+        Launcher.play(this, e, queue, UserData.getProgress(this, e.url)?.pos ?: 0)
+    }
+
+    private fun bindFav(key: String) {
+        fun label() { btnFav.text = if (UserData.isFav(this, key)) "★  En favoritos" else "☆  Agregar a favoritos" }
+        label()
+        btnFav.setOnClickListener { UserData.toggleFav(this, key); label() }
+    }
+}
+
+class EpisodeAdapter(
+    private val onClick: (MediaEntry, List<MediaEntry>) -> Unit,
+) : RecyclerView.Adapter<EpisodeAdapter.VH>() {
+
+    private var items: List<MediaEntry> = emptyList()
+    private var showName = ""
+    private var queue: List<MediaEntry> = emptyList()
+
+    fun submit(list: List<MediaEntry>, show: String, all: List<MediaEntry>) {
+        items = list; showName = show; queue = all
+        notifyDataSetChanged()
+    }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val num: TextView = v.findViewById(R.id.ep_num)
+        val name: TextView = v.findViewById(R.id.ep_name)
+        val state: TextView = v.findViewById(R.id.ep_state)
+        val bar: ProgressBar = v.findViewById(R.id.ep_progress)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_episode, parent, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val e = items[position]
+        val ctx = h.itemView.context
+        h.num.text = (Show.episode(e) ?: (position + 1)).toString()
+        h.name.text = Show.episodeLabel(e, showName)
+        val p = UserData.getProgress(ctx, e.url)
+        h.state.text = p?.let { "Quedaste en ${Text.time(it.pos)}" } ?: ""
+        h.bar.visibility = if (p == null) View.GONE else View.VISIBLE
+        h.bar.progress = p?.percent ?: 0
+        h.itemView.setOnClickListener { onClick(e, queue) }
+    }
+}

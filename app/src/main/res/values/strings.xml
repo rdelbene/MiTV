@@ -26,4 +26,24 @@
     <string name="server_on">📱 Desde el celular (misma WiFi) entrá a:  %1$s  para agregar listas o subir archivos .m3u sin usar el control remoto.</string>
     <string name="server_no_network">📱 Conectá el equipo a la WiFi para poder cargar listas desde el celular.</string>
     <string name="server_off">No se pudo iniciar la carga desde el celular. Usá los botones de abajo.</string>
+    <string name="tab_home">Inicio</string>
+    <string name="tab_live">TV en vivo</string>
+    <string name="tab_movies">Películas</string>
+    <string name="tab_series">Series</string>
+    <string name="tab_me">Mi MiTV</string>
+    <string name="tab_search">🔍 Buscar</string>
+    <string name="live_badge">EN VIVO</string>
+    <string name="hero_next">Siguiente ›</string>
+    <string name="live_pick">Elegí un canal para ver la vista previa</string>
+    <string name="live_full">⛶  Pantalla completa</string>
+    <string name="live_guide">📋  Guía</string>
+    <string name="restart">⟲  Desde el principio</string>
+    <string name="search_hint">Buscar canales, películas y series…</string>
+    <string name="search_hint_info">Escribí o usá el micrófono del teclado.</string>
+    <string name="pf_lists">☰\nMis listas</string>
+    <string name="pf_guide">📋\nGuía de canales</string>
+    <string name="pf_search">🔍\nBuscar</string>
+    <string name="pf_parental">🔒\nControl parental</string>
+    <string name="pf_reload">⟳\nRecargar listas</string>
+    <string name="pf_update">⬆\nBuscar actualización</string>
 </resources>

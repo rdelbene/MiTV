@@ -60,10 +60,7 @@ object Archive {
                     val logo = "https://archive.org/services/img/$id"
                     if (c.tv) {
                         // "Dragnet - The Big Lie" → serie "Dragnet", episodio "The Big Lie"
-                        val show = rawTitle.substringBefore(" - ", "").trim()
-                        val group = if (show.isNotEmpty() && show.length < 40) "TV · $show" else c.label
-                        val ep = if (show.isNotEmpty()) rawTitle.substringAfter(" - ").trim() else rawTitle
-                        sb.append("#EXTINF:-1 tvg-logo=\"$logo\" group-title=\"$group\",$ep\n$TV$id\n")
+                        sb.append("#EXTINF:-1 tvg-logo=\"$logo\" group-title=\"${c.label}\",$rawTitle\n$TV$id\n")
                     } else {
                         val name = Text.clean(rawTitle) + (if (year.isNotEmpty()) " · $year" else "")
                         sb.append("#EXTINF:-1 tvg-logo=\"$logo\" group-title=\"${c.label}\",$name\n$MOVIE$id\n")
