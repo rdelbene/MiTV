@@ -18,9 +18,19 @@
         <item name="android:textColorSecondary">@color/text_dim</item>
         <item name="android:textColorAlertDialogListItem">@color/text</item>
         <item name="android:listSelector">@drawable/bg_list_item</item>
+        <item name="editTextStyle">@style/DialogInput</item>
+        <item name="android:editTextStyle">@style/DialogInput</item>
         <item name="buttonBarPositiveButtonStyle">@style/DialogButton</item>
         <item name="buttonBarNegativeButtonStyle">@style/DialogButton.Ghost</item>
         <item name="buttonBarNeutralButtonStyle">@style/DialogButton.Ghost</item>
+    </style>
+
+    <style name="DialogInput" parent="Widget.AppCompat.EditText">
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textColorHint">@color/text_faint</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:textSize">17sp</item>
     </style>
 
     <style name="DialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">

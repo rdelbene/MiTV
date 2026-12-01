@@ -11,15 +11,20 @@
         android:id="@+id/search_input"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_category"
+        android:background="@drawable/bg_input"
+        android:drawableStart="@drawable/ic_search"
+        android:drawablePadding="12dp"
+        android:drawableTint="@color/text_dim"
         android:hint="@string/search_hint"
         android:imeOptions="actionSearch"
         android:importantForAutofill="no"
         android:inputType="text"
         android:maxLines="1"
         android:padding="16dp"
-        android:textColor="@color/text"
-        android:textColorHint="@color/text_dim"
+        android:textColor="#FFFFFFFF"
+        android:textColorHint="@color/text_faint"
+        android:textCursorDrawable="@null"
+        android:fontFamily="sans-serif-medium"
         android:textSize="20sp" />
 
     <TextView
