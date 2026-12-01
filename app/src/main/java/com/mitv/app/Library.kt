@@ -68,6 +68,8 @@ object Library {
         epgUrls = epg.toList()
         signature = sig
         startEpg(app, force = true)
+        Meta.enrich(app)
+        Health.autoCheck(app)
         true
     }
 
@@ -111,6 +113,9 @@ object Library {
             if (Text.norm(e.name).startsWith(words[0])) 0 else 1
         }
     }
+
+    /** Canales a mostrar: sin categorías ocultas ni (si se eligió) canales caídos. */
+    fun visibleLive(ctx: Context): List<MediaEntry> = Health.filter(ctx, Parental.visible(ctx, live))
 
     val movies: List<MediaEntry> get() = vod.filter { it.kind == Kind.MOVIE }
 

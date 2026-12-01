@@ -39,6 +39,7 @@ class DetailActivity : AppCompatActivity() {
     private lateinit var backdrop: ImageView
     private lateinit var title: TextView
     private lateinit var meta: TextView
+    private lateinit var overview: TextView
     private lateinit var btnPlay: Button
     private lateinit var btnRestart: Button
     private lateinit var btnFav: Button
@@ -60,6 +61,7 @@ class DetailActivity : AppCompatActivity() {
         backdrop = findViewById(R.id.d_backdrop)
         title = findViewById(R.id.d_title)
         meta = findViewById(R.id.d_meta)
+        overview = findViewById(R.id.d_overview)
         btnPlay = findViewById(R.id.d_play)
         btnRestart = findViewById(R.id.d_restart)
         btnFav = findViewById(R.id.d_fav)
@@ -100,10 +102,14 @@ class DetailActivity : AppCompatActivity() {
     // ---------- Película ----------
 
     private fun bindMovie(e: MediaEntry) {
-        title.text = e.name
-        meta.text = "Película  ·  ${e.group}"
-        poster.load(e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
-        backdrop.load(e.logo) { error(R.drawable.hero_fallback) }
+        val m = Meta.get(e.key)
+        title.text = e.name.substringBefore(" · ")
+        meta.text = listOfNotNull("Película", e.group, m?.line() ?: e.name.substringAfter(" · ", "").ifEmpty { null })
+            .joinToString("  ·  ")
+        overview.text = m?.overview ?: ""
+        overview.visibility = if (m?.overview.isNullOrBlank()) View.GONE else View.VISIBLE
+        poster.load(m?.poster ?: e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
+        backdrop.load(m?.backdrop ?: m?.poster ?: e.logo) { error(R.drawable.hero_fallback) }
         val p = UserData.getProgress(this, e.url)
         btnPlay.text = if (p != null) "▶  Seguir desde ${Text.time(p.pos)}" else "▶  Reproducir"
         btnPlay.setOnClickListener {
@@ -128,10 +134,14 @@ class DetailActivity : AppCompatActivity() {
     // ---------- Serie ----------
 
     private fun bindShow(s: Show) {
+        val m = Meta.get(s.key)
         title.text = s.name
-        meta.text = "Serie  ·  ${s.category}  ·  ${s.seasons.size} temporada(s)  ·  ${s.episodes.size} episodios"
-        poster.load(s.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
-        backdrop.load(s.logo) { error(R.drawable.hero_fallback) }
+        meta.text = listOfNotNull("Serie", s.category, m?.line(), "${s.seasons.size} temporada(s)", "${s.episodes.size} episodios")
+            .joinToString("  ·  ")
+        overview.text = m?.overview ?: ""
+        overview.visibility = if (m?.overview.isNullOrBlank()) View.GONE else View.VISIBLE
+        poster.load(m?.poster ?: s.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
+        backdrop.load(m?.backdrop ?: m?.poster ?: s.logo) { error(R.drawable.hero_fallback) }
 
         // Dónde seguir: el último episodio a medias, o el siguiente al último terminado
         val inProgress = s.episodes.firstOrNull { UserData.getProgress(this, it.url) != null }

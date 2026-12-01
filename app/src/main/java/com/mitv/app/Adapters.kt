@@ -12,6 +12,8 @@ data class Section(val id: String, val label: String, val action: Boolean = fals
 class SectionAdapter(
     private val onSelected: (Section) -> Unit,
     private val onAction: (Section) -> Unit,
+    /** true = chips horizontales (celular en vertical). */
+    private val chips: Boolean = false,
 ) : RecyclerView.Adapter<SectionAdapter.VH>() {
 
     private var items: List<Section> = emptyList()
@@ -28,7 +30,7 @@ class SectionAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
         VH(
             LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_category, parent, false) as TextView
+                .inflate(if (chips) R.layout.item_chip else R.layout.item_category, parent, false) as TextView
         )
 
     override fun getItemCount() = items.size

@@ -3,7 +3,9 @@ package com.mitv.app
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -55,7 +57,8 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (PlayerQueue.current == null) { finish(); return }
+        val first = PlayerQueue.current ?: run { finish(); return }
+        urlIndex = Health.bestIndex(first)
         setContentView(R.layout.activity_player)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -152,7 +155,7 @@ class PlayerActivity : AppCompatActivity() {
         if (index == PlayerQueue.index || index !in PlayerQueue.items.indices) return
         saveProgress()
         PlayerQueue.index = index
-        urlIndex = 0
+        urlIndex = PlayerQueue.current?.let { Health.bestIndex(it) } ?: 0
         prepare(resumePos())
     }
 
@@ -232,6 +235,32 @@ class PlayerActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    // ---------- Celular: gestos táctiles ----------
+    //  Canales: tocar = lista de canales; deslizar arriba/abajo = cambiar de canal.
+
+    private val gestures by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                showList(); return true
+            }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (kotlin.math.abs(vy) < kotlin.math.abs(vx) || kotlin.math.abs(vy) < 800) return false
+                zap(if (vy < 0) +1 else -1)
+                return true
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val e = current
+        if (e != null && e.isLive && ::listPanel.isInitialized && listPanel.visibility != View.VISIBLE) {
+            gestures.onTouchEvent(ev)
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     // ---------- Banner con info y guía ----------
 
     private fun showBanner() {
@@ -246,7 +275,9 @@ class PlayerActivity : AppCompatActivity() {
             if (now != null) sb.append("\nAhora  ").append(now.range()).append("  ").append(now.title)
             if (next != null) sb.append("\nDespués  ").append(next.range()).append("  ").append(next.title)
             if (e.urls.size > 1) sb.append("\nSeñal ${urlIndex + 1} de ${e.urls.size}")
-            sb.append("\n▲▼ cambiar canal   ·   OK lista de canales")
+            if (Health.isDead(e)) sb.append("\n⚠ Este canal figuraba sin señal en la última revisión")
+            sb.append(if (playerView.isInTouchMode) "\nDeslizá ↑↓ para cambiar de canal  ·  tocá para ver la lista"
+                else "\n▲▼ cambiar canal   ·   OK lista de canales")
         } else if (e.kind == Kind.SERIES) {
             sb.append("\nCH+ / CH−  episodio siguiente / anterior")
         }

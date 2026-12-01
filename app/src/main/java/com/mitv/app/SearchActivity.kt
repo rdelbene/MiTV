@@ -77,7 +77,7 @@ class SearchActivity : AppCompatActivity() {
     private fun search() {
         val q = input.text.toString().trim()
         if (q.isEmpty()) { adapter.submit(emptyList()); info.text = getString(R.string.search_hint_info); return }
-        val channels = Parental.visible(this, Library.search(q, liveMode = true))
+        val channels = Health.filter(this, Parental.visible(this, Library.search(q, liveMode = true)))
         val movies = Parental.visible(this, Library.search(q, liveMode = false)).filter { it.kind == Kind.MOVIE }
         val shows = Library.searchShows(q).filter { !Parental.isHidden(this, it.category) }
         val rows = mutableListOf<Row>()

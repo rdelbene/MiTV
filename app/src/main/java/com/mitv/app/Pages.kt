@@ -30,6 +30,16 @@ import kotlin.random.Random
 
 private fun Int.dp(v: View) = (this * v.resources.displayMetrics.density).toInt()
 
+/** ¿Pantalla vertical (celular)? */
+private fun isPortrait(v: View) = v.resources.getBoolean(R.bool.is_portrait)
+
+/** Cuántas columnas de pósters entran a lo ancho. */
+private fun posterSpans(v: View, reservedDp: Int): Int {
+    val dm = v.resources.displayMetrics
+    val widthDp = dm.widthPixels / dm.density
+    return ((widthDp - reservedDp) / 172).toInt().coerceAtLeast(2)
+}
+
 // ================================================================ INICIO
 
 class HomePage(act: HomeActivity) : Page(act) {
@@ -52,7 +62,7 @@ class HomePage(act: HomeActivity) : Page(act) {
 
     private fun build() {
         val ctx = act
-        val live = Parental.visible(ctx, Library.live)
+        val live = Library.visibleLive(ctx)
         val movies = Parental.visible(ctx, Library.movies)
         val shows = Library.shows.filter { !Parental.isHidden(ctx, it.category) }
         val rows = mutableListOf<Row>()
@@ -124,16 +134,21 @@ class LivePage(act: HomeActivity) : Page(act) {
     private val infoDesc: TextView = view.findViewById(R.id.live_info_desc)
     private val infoNext: TextView = view.findViewById(R.id.live_info_next)
 
-    private val sectionAdapter = SectionAdapter(onSelected = { showSection(it) }, onAction = { })
+    private val portrait = isPortrait(view)
+    private val sectionAdapter = SectionAdapter(onSelected = { showSection(it) }, onAction = { }, chips = portrait)
     private val channelAdapter: LiveChannelAdapter = LiveChannelAdapter(
         onFocus = { i -> onChannelFocused(i) },
-        onClick = { i -> openFull(i) },
+        onClick = { i ->
+            // Celular: el primer toque muestra la vista previa; el segundo abre pantalla completa
+            if (channels.isInTouchMode && i != focused) onChannelFocused(i, immediate = true) else openFull(i)
+        },
         onLongClick = { e ->
             val fav = UserData.toggleFav(act, e.key)
             Toast.makeText(act, if (fav) "★ Agregado a favoritos" else "Quitado de favoritos", Toast.LENGTH_SHORT).show()
             channelAdapter.notifyDataSetChanged()
         },
         isFav = { UserData.isFav(act, it.key) },
+        isSelected = { it == focused && channels.isInTouchMode },
     )
     private var current: List<MediaEntry> = emptyList()
     private var focused = -1
@@ -143,10 +158,14 @@ class LivePage(act: HomeActivity) : Page(act) {
     private val startPreview = Runnable { preview() }
 
     init {
-        categories.layoutManager = LinearLayoutManager(act)
+        categories.layoutManager = LinearLayoutManager(
+            act, if (portrait) LinearLayoutManager.HORIZONTAL else LinearLayoutManager.VERTICAL, false
+        )
         categories.adapter = sectionAdapter
         channels.layoutManager = LinearLayoutManager(act)
         channels.adapter = channelAdapter
+        // Celular: tocar la vista previa abre pantalla completa
+        playerView.setOnClickListener { if (focused >= 0) openFull(focused) }
         view.findViewById<Button>(R.id.live_btn_full).setOnClickListener { if (focused >= 0) openFull(focused) }
         view.findViewById<Button>(R.id.live_btn_guide).setOnClickListener {
             act.startActivity(Intent(act, GuideActivity::class.java))
@@ -182,7 +201,7 @@ class LivePage(act: HomeActivity) : Page(act) {
         }
     }
 
-    private fun visibleLive() = Parental.visible(act, Library.live)
+    private fun visibleLive() = Library.visibleLive(act)
 
     private fun buildSections() {
         val live = visibleLive()
@@ -229,11 +248,12 @@ class LivePage(act: HomeActivity) : Page(act) {
         } else showInfo(current[0])
     }
 
-    private fun onChannelFocused(i: Int) {
+    private fun onChannelFocused(i: Int, immediate: Boolean = false) {
         focused = i
         current.getOrNull(i)?.let { showInfo(it) }
         handler.removeCallbacks(startPreview)
-        handler.postDelayed(startPreview, 700)
+        handler.postDelayed(startPreview, if (immediate) 0 else 700)
+        if (immediate) channelAdapter.notifyDataSetChanged()
     }
 
     private fun showInfo(e: MediaEntry) {
@@ -297,6 +317,7 @@ class LiveChannelAdapter(
     private val onClick: (Int) -> Unit,
     private val onLongClick: (MediaEntry) -> Unit,
     private val isFav: (MediaEntry) -> Boolean,
+    private val isSelected: (Int) -> Boolean = { false },
 ) : RecyclerView.Adapter<LiveChannelAdapter.VH>() {
 
     private var items: List<MediaEntry> = emptyList()
@@ -320,9 +341,11 @@ class LiveChannelAdapter(
         val e = items[position]
         h.num.text = (position + 1).toString()
         h.name.text = (if (isFav(e)) "★ " else "") + e.name
+        h.itemView.alpha = if (Health.isDead(e)) 0.45f else 1f
+        h.itemView.isActivated = isSelected(position)
         h.logo.load(e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
         val now = Epg.nowNext(e).first
-        h.now.text = now?.title ?: e.group
+        h.now.text = if (Health.isDead(e)) "⚠ Sin señal" else now?.title ?: e.group
         h.bar.visibility = if (now == null) View.GONE else View.VISIBLE
         h.bar.progress = now?.progress() ?: 0
         h.itemView.setOnFocusChangeListener { _, has ->
@@ -345,16 +368,19 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
     private val grid: RecyclerView = view.findViewById(R.id.vod_grid)
     private val title: TextView = view.findViewById(R.id.vod_title)
     private val empty: TextView = view.findViewById(R.id.vod_empty)
-    private val sectionAdapter = SectionAdapter(onSelected = { showSection(it) }, onAction = { })
+    private val portrait = isPortrait(view)
+    private val sectionAdapter = SectionAdapter(onSelected = { showSection(it) }, onAction = { }, chips = portrait)
     private val tiles = TileAdapter()
     private val f = TileFactory(act) { current?.let { showSection(it) } }
     private var sections: List<Section> = emptyList()
     private var current: Section? = null
 
     init {
-        categories.layoutManager = LinearLayoutManager(act)
+        categories.layoutManager = LinearLayoutManager(
+            act, if (portrait) LinearLayoutManager.HORIZONTAL else LinearLayoutManager.VERTICAL, false
+        )
         categories.adapter = sectionAdapter
-        grid.layoutManager = GridLayoutManager(act, 4)
+        grid.layoutManager = GridLayoutManager(act, posterSpans(view, if (portrait) 24 else 270))
         grid.adapter = tiles
     }
 
@@ -453,6 +479,59 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         view.findViewById<Button>(R.id.pf_reload).setOnClickListener { act.reload() }
         view.findViewById<Button>(R.id.pf_update).setOnClickListener { Updater.check(act, silent = false) }
         view.findViewById<Button>(R.id.pf_search).setOnClickListener { TileFactory.startSearch(act) }
+        view.findViewById<Button>(R.id.pf_tmdb).setOnClickListener { tmdbDialog() }
+        view.findViewById<Button>(R.id.pf_health).setOnClickListener { healthMenu() }
+    }
+
+    // ---------- Pósters (TMDB) ----------
+
+    private fun tmdbDialog() {
+        val input = EditText(act).apply {
+            setText(Meta.tmdbKey(act))
+            hint = "Clave de API de TMDB"
+            setSingleLine()
+            setPadding(48, 24, 48, 24)
+        }
+        AlertDialog.Builder(act)
+            .setTitle("Pósters y sinopsis (TMDB)")
+            .setMessage(
+                "Para ver póster, sinopsis en castellano, año y puntaje de las películas, cargá tu clave gratuita de TMDB:\n\n" +
+                    "1. Creá una cuenta en themoviedb.org\n2. Entrá a Configuración → API y pedí una clave (uso personal)\n" +
+                    "3. Pegala acá (más fácil desde el celular: Mis listas → la dirección que aparece arriba).\n\n" +
+                    "Las series se completan igual con TVmaze, sin clave."
+            )
+            .setView(input)
+            .setPositiveButton("Guardar") { _, _ ->
+                Meta.setTmdbKey(act, input.text.toString())
+                Meta.enrich(act)
+                toast("Buscando pósters en segundo plano…")
+                updateInfo()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    // ---------- Canales caídos ----------
+
+    private fun healthMenu() {
+        val opts = arrayOf(
+            if (Health.isRunning) "⏳  Revisando… (${Health.checked} de ${Health.total})" else "🩺  Revisar todos los canales ahora",
+            "🙈  Ocultar canales sin señal: " + if (Health.hideDead(act)) "SÍ" else "NO",
+        )
+        AlertDialog.Builder(act)
+            .setTitle("Canales caídos")
+            .setMessage("La app prueba cada canal en segundo plano (también lo hace sola una vez por día). " +
+                "Los que no responden se marcan \"⚠ Sin señal\" y, si elegís, se ocultan.")
+            .setItems(opts) { _, w ->
+                when (w) {
+                    0 -> if (!Health.isRunning) {
+                        Health.checkAll(act); toast("Revisando canales en segundo plano…")
+                    }
+                    1 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
+                }
+                updateInfo()
+            }
+            .show()
     }
 
     override fun onShow() = updateInfo()
@@ -469,6 +548,16 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             .append(Library.vod.size - Library.movies.size).append(" episodios)\n")
         if (Library.duplicatesRemoved > 0) sb.append("🧹  ").append(Library.duplicatesRemoved).append(" duplicados quitados\n")
         sb.append("📋  ").append(Epg.message.ifEmpty { "Guía: sin datos" }).append("\n")
+        sb.append("🩺  ").append(
+            when {
+                Health.isRunning -> "Revisando canales… ${Health.checked} de ${Health.total}"
+                Health.lastSummary.isNotEmpty() -> Health.lastSummary + if (Health.hideDead(act)) " (ocultos)" else ""
+                else -> "Canales sin revisar todavía"
+            }
+        ).append("\n")
+        sb.append("🎞  ").append(
+            Meta.status.ifEmpty { if (Meta.tmdbKey(act).isEmpty()) "Pósters de películas: falta clave TMDB" else "Pósters: listos" }
+        ).append("\n")
         sb.append("🔒  Control parental: ").append(
             when {
                 !Parental.hasPin(act) -> "sin PIN"

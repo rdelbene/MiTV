@@ -46,4 +46,11 @@
     <string name="pf_parental">🔒\nControl parental</string>
     <string name="pf_reload">⟳\nRecargar listas</string>
     <string name="pf_update">⬆\nBuscar actualización</string>
+    <string name="guide_prev">◀ 1 h</string>
+    <string name="guide_now">Ahora</string>
+    <string name="guide_next">1 h ▶</string>
+    <string name="pf_tmdb">🎞\nPósters (TMDB)</string>
+    <string name="pf_health">🩺\nCanales caídos</string>
+    <string name="live_pick_touch">Tocá un canal para la vista previa</string>
+    <string name="live_full_short">⛶</string>
 </resources>

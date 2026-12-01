@@ -216,9 +216,10 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
 
     fun channel(e: MediaEntry, queue: List<MediaEntry>): Tile {
         val now = Epg.nowNext(e).first
+        val dead = Health.isDead(e)
         return Tile(
             title = e.name,
-            subtitle = now?.title ?: e.group,
+            subtitle = if (dead) "⚠ Sin señal" else now?.title ?: e.group,
             image = e.logo,
             progress = now?.progress(),
             badge = if (UserData.isFav(act, e.key)) "★" else null,
@@ -230,10 +231,11 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
 
     fun movie(e: MediaEntry): Tile {
         val p = UserData.getProgress(act, e.url)
+        val m = Meta.get(e.key)
         return Tile(
-            title = e.name,
-            subtitle = null,
-            image = e.logo,
+            title = e.name.substringBefore(" · "),
+            subtitle = m?.line() ?: e.name.substringAfter(" · ", "").ifEmpty { null },
+            image = m?.poster ?: e.logo,
             progress = p?.percent,
             badge = if (UserData.isFav(act, e.key)) "★" else null,
             style = TileStyle.POSTER,
@@ -244,8 +246,8 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
 
     fun show(s: Show): Tile = Tile(
         title = s.name,
-        subtitle = "${s.episodes.size} episodios",
-        image = s.logo,
+        subtitle = Meta.get(s.key)?.line() ?: "${s.episodes.size} episodios",
+        image = Meta.get(s.key)?.poster ?: s.logo,
         badge = if (UserData.isFav(act, s.key)) "★" else null,
         style = TileStyle.POSTER,
         onClick = { DetailActivity.openShow(act, s) },
@@ -259,7 +261,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
         return Tile(
             title = show?.name ?: e.name,
             subtitle = if (show != null) Show.episodeLabel(e, show.name) else p?.let { "Quedaste en ${Text.time(it.pos)}" },
-            image = e.logo ?: show?.logo,
+            image = Meta.get(show?.key ?: e.key)?.poster ?: e.logo ?: show?.logo,
             progress = p?.percent,
             style = TileStyle.POSTER,
             onClick = {
@@ -272,17 +274,19 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
         Tile(title = label, style = TileStyle.MORE, onClick = onClick)
 
     fun heroMovie(e: MediaEntry) = HeroItem(
-        title = e.name,
-        subtitle = "Película · ${e.group}",
-        image = e.logo,
+        title = e.name.substringBefore(" · "),
+        subtitle = Meta.get(e.key)?.let { m -> listOfNotNull(m.line(), m.overview?.take(160)).joinToString("\n") }
+            ?: "Película · ${e.group}",
+        image = Meta.get(e.key)?.let { it.backdrop ?: it.poster } ?: e.logo,
         action = UserData.getProgress(act, e.url)?.let { "▶  Seguir desde ${Text.time(it.pos)}" } ?: "▶  Ver ahora",
         onClick = { DetailActivity.openMovie(act, e) },
     )
 
     fun heroShow(s: Show) = HeroItem(
         title = s.name,
-        subtitle = "Serie · ${s.seasons.size} temporada(s) · ${s.episodes.size} episodios",
-        image = s.logo,
+        subtitle = Meta.get(s.key)?.overview?.take(160)
+            ?: "Serie · ${s.seasons.size} temporada(s) · ${s.episodes.size} episodios",
+        image = Meta.get(s.key)?.let { it.backdrop ?: it.poster } ?: s.logo,
         action = "▶  Ver serie",
         onClick = { DetailActivity.openShow(act, s) },
     )

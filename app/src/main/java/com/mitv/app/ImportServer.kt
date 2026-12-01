@@ -122,6 +122,12 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                         Sources.saveEpgUrls(ctx, JSONObject(text).optString("urls")); onChange()
                         json(c, 200, JSONObject().put("ok", true))
                     }
+                    method == "GET" && path == "/api/tmdb" ->
+                        json(c, 200, JSONObject().put("ok", true).put("key", Meta.tmdbKey(ctx)))
+                    method == "POST" && path == "/api/tmdb" -> {
+                        Meta.setTmdbKey(ctx, JSONObject(text).optString("key")); Meta.enrich(ctx); onChange()
+                        json(c, 200, JSONObject().put("ok", true))
+                    }
                     method == "POST" && path == "/api/toggle" -> {
                         Sources.toggle(ctx, JSONObject(text).optString("id")); onChange()
                         json(c, 200, JSONObject().put("ok", true))
@@ -211,6 +217,10 @@ button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16p
 <p style="color:#9aa3b2;margin:0">Opcional. URLs de guías XMLTV (.xml o .xml.gz), una por línea. Si tu lista ya trae guía no hace falta.</p>
 <textarea id="epg" rows="3" style="width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #333;background:#0f1115;color:#fff;font-size:15px"></textarea>
 <button onclick="saveEpg()">Guardar guía</button></section>
+<section><h3>Pósters y sinopsis (TMDB)</h3>
+<p style="color:#9aa3b2;margin:0">Clave gratuita de themoviedb.org (Configuración → API). Sirve para pósters, sinopsis y puntaje de las películas.</p>
+<input id="tmdb" placeholder="Clave de API de TMDB" autocapitalize="off">
+<button onclick="saveTmdb()">Guardar clave</button></section>
 <script>
 function $$(id){return document.getElementById(id)}
 function msg(t){$$('msg').textContent=t}
@@ -223,7 +233,9 @@ function tg(id){post('/api/toggle',{id:id}).then(load)}
 function del(id){if(confirm('¿Borrar esta lista?'))post('/api/delete',{id:id}).then(load)}
 function loadEpg(){fetch('/api/epg').then(function(r){return r.json()}).then(function(j){$$('epg').value=j.urls||''})}
 function saveEpg(){post('/api/epg',{urls:$$('epg').value}).then(function(){msg('Guía guardada ✔')}).catch(function(e){msg(e.message)})}
-load();loadEpg();
+function loadTmdb(){fetch('/api/tmdb').then(function(r){return r.json()}).then(function(j){$$('tmdb').value=j.key||''})}
+function saveTmdb(){post('/api/tmdb',{key:$$('tmdb').value}).then(function(){msg('Clave guardada ✔ Buscando pósters…')}).catch(function(e){msg(e.message)})}
+load();loadEpg();loadTmdb();
 </script></body></html>
 """.trimIndent()
     }

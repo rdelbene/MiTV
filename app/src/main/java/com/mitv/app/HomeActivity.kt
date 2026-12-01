@@ -36,6 +36,8 @@ class HomeActivity : AppCompatActivity() {
         }
     }
     private val epgListener: () -> Unit = { pages.forEach { it?.onEpgChanged() } }
+    /** Pósters nuevos o revisión de canales: actualiza el resumen; el resto se ve al volver a la pestaña. */
+    private val statusListener: () -> Unit = { (pages[4] as? ProfilePage)?.refresh(false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +76,8 @@ class HomeActivity : AppCompatActivity() {
         })
 
         Epg.addListener(epgListener)
+        Meta.addListener(statusListener)
+        Health.addListener(statusListener)
         if (savedInstanceState == null) Updater.check(this, silent = true)
         showTab(0)
         tabs[0].requestFocus()
@@ -104,6 +108,8 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         Epg.removeListener(epgListener)
+        Meta.removeListener(statusListener)
+        Health.removeListener(statusListener)
         pages.forEach { it?.onDestroy() }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
