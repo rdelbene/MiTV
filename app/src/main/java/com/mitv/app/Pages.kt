@@ -125,7 +125,7 @@ class LivePage(act: HomeActivity) : Page(act) {
     private val infoNext: TextView = view.findViewById(R.id.live_info_next)
 
     private val sectionAdapter = SectionAdapter(onSelected = { showSection(it) }, onAction = { })
-    private val channelAdapter = LiveChannelAdapter(
+    private val channelAdapter: LiveChannelAdapter = LiveChannelAdapter(
         onFocus = { i -> onChannelFocused(i) },
         onClick = { i -> openFull(i) },
         onLongClick = { e ->
