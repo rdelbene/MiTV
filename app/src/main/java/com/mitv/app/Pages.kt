@@ -580,6 +580,14 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         info.text = sb
     }
 
+    /** Búsqueda de señales para todos los canales caídos (con progreso y botón para detener). */
+    private fun findAlternatives() {
+        if (Library.live.none { Health.isDead(it) }) {
+            toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
+        }
+        ChannelMenu.search(act, null) { act.refreshAll(); updateInfo() }
+    }
+
     // ---------- Control parental ----------
 
     private fun parental() {
