@@ -33,10 +33,10 @@ class Leveler {
                 ))
                 // Limitador: nada por encima de -1,5 dB (evita que algo "reviente")
                 d.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 80f, 12f, -1.5f, 0f))
-                d.enabled = true
+                d.setEnabled(true)
                 dp = d
             } else {
-                le = LoudnessEnhancer(audioSession).apply { setTargetGain(400); enabled = true }
+                le = LoudnessEnhancer(audioSession).apply { setTargetGain(400); setEnabled(true) }
             }
         } catch (_: Exception) {
             release()
@@ -44,7 +44,7 @@ class Leveler {
     }
 
     fun setEnabled(on: Boolean) {
-        try { dp?.enabled = on; le?.enabled = on } catch (_: Exception) {}
+        try { dp?.setEnabled(on); le?.setEnabled(on) } catch (_: Exception) {}
     }
 
     fun release() {
