@@ -56,6 +56,13 @@
                     android:layout_marginTop="4dp"
                     android:textColor="@color/text_dim"
                     android:textSize="13sp" />
+
+            <View
+                android:id="@+id/d_accent_bar"
+                android:layout_width="48dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="10dp"
+                android:background="?attr/colorAccent" />
             </LinearLayout>
         </LinearLayout>
 

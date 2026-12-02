@@ -73,11 +73,11 @@
                 style="@style/ProfileButton"
                 android:drawableTop="@drawable/ic_update"
                 android:text="@string/pf_update" />
-            <View
-                android:layout_width="0dp"
-                android:layout_height="104dp"
-                android:layout_margin="6dp"
-                android:layout_weight="1" />
+            <Button
+                android:id="@+id/pf_look"
+                style="@style/ProfileButton"
+                android:drawableTop="@drawable/ic_palette"
+                android:text="@string/pf_look" />
         </LinearLayout>
     </LinearLayout>
 

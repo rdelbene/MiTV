@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import coil.load
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -20,12 +21,31 @@ import java.util.Locale
  * Pantalla principal con barra de pestañas arriba:
  *   Inicio · TV en vivo · Películas · Series · Mi MiTV   (+ buscar y reloj)
  */
-class HomeActivity : AppCompatActivity() {
+class HomeActivity : BaseActivity() {
 
     private lateinit var content: FrameLayout
     private lateinit var tabs: List<TextView>
     private lateinit var clock: TextView
     private lateinit var task: TextView
+    private lateinit var backdrop: android.widget.ImageView
+    private var backdropUrl: String? = null
+    private val backdropApply = Runnable { applyBackdrop() }
+    private var pendingBackdrop: String? = null
+
+    // Protector de pantalla
+    private lateinit var saver: View
+    private lateinit var ssA: android.widget.ImageView
+    private lateinit var ssB: android.widget.ImageView
+    private var ssFront = true
+    private var lastInput = System.currentTimeMillis()
+    private var ssItems: List<Pair<String, String>> = emptyList()
+    private var ssIndex = 0
+    private val idleCheck = object : Runnable {
+        override fun run() { checkIdle(); handler.postDelayed(this, 15_000) }
+    }
+    private val ssNext = object : Runnable {
+        override fun run() { nextSaverImage(); handler.postDelayed(this, 9_000) }
+    }
     private val pages = arrayOfNulls<Page>(5)
     private var currentTab = -1
     private val handler = Handler(Looper.getMainLooper())
@@ -96,6 +116,14 @@ class HomeActivity : AppCompatActivity() {
         content = findViewById(R.id.page_container)
         clock = findViewById(R.id.clock)
         task = findViewById(R.id.task_indicator)
+        backdrop = findViewById(R.id.backdrop)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(60f, 60f, android.graphics.Shader.TileMode.CLAMP))
+        }
+        saver = findViewById(R.id.screensaver)
+        ssA = findViewById(R.id.ss_a)
+        ssB = findViewById(R.id.ss_b)
+        saver.setOnClickListener { hideSaver() }
         task.setOnClickListener { confirmStopTasks() }
         tabs = listOf(
             findViewById(R.id.tab_home),
@@ -159,6 +187,11 @@ class HomeActivity : AppCompatActivity() {
         // Volviendo del reproductor/ficha: no cambiar de pestaña por el foco que restaura el sistema
         tabGuardUntil = System.currentTimeMillis() + 1200
         handler.post(tickClock)
+        handler.removeCallbacks(idleCheck)
+        handler.postDelayed(idleCheck, 15_000)
+        lastInput = System.currentTimeMillis()
+        // Fondo dinámico: sólo para pósters de películas y series
+        TileAdapter.onTileFocused = { t -> setBackdrop(if (t.style == TileStyle.POSTER) t.image else null) }
         updateTaskIndicator()
         lifecycleScope.launch {
             val changed = Library.load(this@HomeActivity)
@@ -197,8 +230,100 @@ class HomeActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---------- Fondo dinámico ----------
+
+    fun setBackdrop(url: String?) {
+        pendingBackdrop = if (Look.backdrop(this)) url else null
+        handler.removeCallbacks(backdropApply)
+        handler.postDelayed(backdropApply, 350)   // espera a que el foco se asiente
+    }
+
+    private fun applyBackdrop() {
+        val url = pendingBackdrop
+        if (url == backdropUrl) return
+        backdropUrl = url
+        if (url == null) { backdrop.animate().alpha(0f).setDuration(400).start(); return }
+        backdrop.load(url) {
+            crossfade(500)
+            listener(onSuccess = { _, _ -> backdrop.animate().alpha(0.55f).setDuration(500).start() })
+        }
+    }
+
+    // ---------- Protector de pantalla ----------
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        lastInput = System.currentTimeMillis()
+        if (saver.visibility == View.VISIBLE) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) hideSaver()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        lastInput = System.currentTimeMillis()
+        if (saver.visibility == View.VISIBLE) {
+            if (ev.action == android.view.MotionEvent.ACTION_UP) hideSaver()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun checkIdle() {
+        val min = Look.screensaverMinutes(this)
+        if (min <= 0 || saver.visibility == View.VISIBLE) return
+        if (System.currentTimeMillis() - lastInput > min * 60_000L) showSaver()
+    }
+
+    private fun showSaver() {
+        // Fondos y pósters de tus películas y series (o logos de canales si no hay)
+        val items = (Library.shows.mapNotNull { s -> Meta.get(s.key)?.let { m -> (m.backdrop ?: m.poster)?.let { it to s.name } } } +
+            Library.movies.take(400).mapNotNull { e -> Meta.get(e.key)?.let { m -> (m.backdrop ?: m.poster)?.let { it to e.name.substringBefore(" · ") } } })
+            .shuffled()
+        ssItems = items
+        ssIndex = 0
+        saver.alpha = 0f
+        saver.visibility = View.VISIBLE
+        saver.animate().alpha(1f).setDuration(800).start()
+        pages.getOrNull(currentTab)?.onHide()
+        handler.removeCallbacks(ssNext)
+        handler.post(ssNext)
+    }
+
+    private fun nextSaverImage() {
+        val now = Date()
+        findViewById<TextView>(R.id.ss_clock).text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        findViewById<TextView>(R.id.ss_date).text =
+            SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "AR")).format(now).replaceFirstChar { it.uppercase() }
+        val title = findViewById<TextView>(R.id.ss_title)
+        if (ssItems.isEmpty()) { title.text = ""; return }
+        val (url, name) = ssItems[ssIndex % ssItems.size]
+        ssIndex++
+        val (incoming, outgoing) = if (ssFront) ssB to ssA else ssA to ssB
+        ssFront = !ssFront
+        incoming.scaleX = 1f; incoming.scaleY = 1f
+        incoming.load(url) {
+            listener(onSuccess = { _, _ ->
+                incoming.animate().alpha(1f).setDuration(1500).start()
+                outgoing.animate().alpha(0f).setDuration(1500).start()
+                incoming.animate().scaleX(1.08f).scaleY(1.08f).setDuration(10_000).start()
+                title.text = name
+            })
+        }
+    }
+
+    private fun hideSaver() {
+        lastInput = System.currentTimeMillis()
+        handler.removeCallbacks(ssNext)
+        saver.animate().alpha(0f).setDuration(300).withEndAction { saver.visibility = View.GONE }.start()
+        pages.getOrNull(currentTab)?.onShow()
+    }
+
     override fun onPause() {
         handler.removeCallbacks(tickClock)
+        handler.removeCallbacks(idleCheck)
+        handler.removeCallbacks(ssNext)
+        TileAdapter.onTileFocused = null
         pages.getOrNull(currentTab)?.onHide()
         super.onPause()
     }
@@ -250,6 +375,11 @@ class HomeActivity : AppCompatActivity() {
         val page = pages[i] ?: createPage(i).also { pages[i] = it }
         content.removeAllViews()
         content.addView(page.view)
+        // Transición suave entre pestañas
+        page.view.alpha = 0f
+        page.view.translationY = 14 * resources.displayMetrics.density
+        page.view.animate().alpha(1f).translationY(0f).setDuration(220).start()
+        if (i == 1 || i == 4) setBackdrop(null)
         page.onShow()
     }
 

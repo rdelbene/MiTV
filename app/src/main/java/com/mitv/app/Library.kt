@@ -27,12 +27,15 @@ object Library {
     private val epgRunning = AtomicBoolean(false)
 
     val isEmpty get() = live.isEmpty() && vod.isEmpty()
+    @Volatile var isLoading = false; private set
 
     /** Carga (o recarga si cambiaron las listas). Devuelve true si recargó. */
     suspend fun load(ctx: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
         val sig = Sources.signature(app)
         if (!force && sig == signature) return@withContext false
+        isLoading = true
+        try {
 
         val all = mutableListOf<MediaEntry>()
         val epg = linkedSetOf<String>()
@@ -71,6 +74,9 @@ object Library {
         Meta.enrich(app)
         Health.autoCheck(app)
         true
+        } finally {
+            isLoading = false
+        }
     }
 
     /**

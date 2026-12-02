@@ -39,7 +39,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="10dp"
                 android:fontFamily="sans-serif-light"
-                android:textColor="@color/accent"
+                android:textColor="?attr/colorAccent"
                 android:textSize="26sp" />
 
             <TextView

@@ -28,7 +28,7 @@ import java.util.Locale
  * ◀ ▶ recorren los programas; en el borde, la grilla avanza o retrocede una hora.
  * OK sobre lo que están dando ahora abre el canal.
  */
-class GuideActivity : AppCompatActivity() {
+class GuideActivity : BaseActivity() {
 
     private lateinit var rows: RecyclerView
     private lateinit var header: LinearLayout

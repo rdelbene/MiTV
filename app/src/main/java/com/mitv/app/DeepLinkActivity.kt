@@ -7,7 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 /** Abre una película o episodio desde "Seguir viendo" de Google TV, en el punto donde quedó. */
-class DeepLinkActivity : AppCompatActivity() {
+class DeepLinkActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val url = intent?.data?.getQueryParameter("u")

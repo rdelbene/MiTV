@@ -37,7 +37,7 @@ import coil.load
  *            ◀ / ▶              → info del canal y qué están dando
  *  Pelis/series: controles normales; CH+ / CH- → episodio siguiente / anterior.
  */
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_START = "start"

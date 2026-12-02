@@ -67,4 +67,5 @@
     <string name="ne_cancel">Cancelar</string>
     <string name="voice">Voz</string>
     <string name="pf_backup">Copia de seguridad</string>
+    <string name="pf_look">Apariencia</string>
 </resources>

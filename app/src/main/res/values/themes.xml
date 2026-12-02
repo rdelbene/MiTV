@@ -4,6 +4,8 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="colorPrimary">@color/accent</item>
         <item name="colorAccent">@color/accent</item>
+        <item name="accentSoft">@color/accent_soft</item>
+        <item name="accentGlow">#594C8DFF</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="alertDialogTheme">@style/MiTV.Dialog</item>
@@ -13,7 +15,6 @@
     <!-- Menús y ventanas: oscuros, redondeados, acento azul -->
     <style name="MiTV.Dialog" parent="ThemeOverlay.AppCompat.Dialog.Alert">
         <item name="android:windowBackground">@drawable/bg_dialog</item>
-        <item name="colorAccent">@color/accent</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/text_dim</item>
         <item name="android:textColorAlertDialogListItem">@color/text</item>
@@ -162,5 +163,54 @@
         <item name="android:drawableTint">@color/button_text_light</item>
         <item name="android:gravity">center_horizontal|top</item>
         <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Accent.Blue" parent="">
+        <item name="colorAccent">#FF4C8DFF</item>
+        <item name="colorPrimary">#FF4C8DFF</item>
+        <item name="accentSoft">#334C8DFF</item>
+        <item name="accentGlow">#594C8DFF</item>
+    </style>
+
+    <style name="Accent.Violet" parent="">
+        <item name="colorAccent">#FF9B6BFF</item>
+        <item name="colorPrimary">#FF9B6BFF</item>
+        <item name="accentSoft">#339B6BFF</item>
+        <item name="accentGlow">#599B6BFF</item>
+    </style>
+
+    <style name="Accent.Green" parent="">
+        <item name="colorAccent">#FF2FCB7A</item>
+        <item name="colorPrimary">#FF2FCB7A</item>
+        <item name="accentSoft">#332FCB7A</item>
+        <item name="accentGlow">#592FCB7A</item>
+    </style>
+
+    <style name="Accent.Orange" parent="">
+        <item name="colorAccent">#FFFF8A3D</item>
+        <item name="colorPrimary">#FFFF8A3D</item>
+        <item name="accentSoft">#33FF8A3D</item>
+        <item name="accentGlow">#59FF8A3D</item>
+    </style>
+
+    <style name="Accent.Red" parent="">
+        <item name="colorAccent">#FFFF4D6A</item>
+        <item name="colorPrimary">#FFFF4D6A</item>
+        <item name="accentSoft">#33FF4D6A</item>
+        <item name="accentGlow">#59FF4D6A</item>
+    </style>
+
+    <style name="Accent.Teal" parent="">
+        <item name="colorAccent">#FF22C3C9</item>
+        <item name="colorPrimary">#FF22C3C9</item>
+        <item name="accentSoft">#3322C3C9</item>
+        <item name="accentGlow">#5922C3C9</item>
+    </style>
+
+    <style name="Accent.Gold" parent="">
+        <item name="colorAccent">#FFF2B33D</item>
+        <item name="colorPrimary">#FFF2B33D</item>
+        <item name="accentSoft">#33F2B33D</item>
+        <item name="accentGlow">#59F2B33D</item>
     </style>
 </resources>

@@ -20,7 +20,7 @@ import coil.load
 import kotlinx.coroutines.launch
 
 /** Ficha de una película o de una serie (con temporadas y episodios). */
-class DetailActivity : AppCompatActivity() {
+class DetailActivity : BaseActivity() {
 
     companion object {
         private const val EXTRA_KEY = "key"
@@ -97,6 +97,43 @@ class DetailActivity : AppCompatActivity() {
     private fun bind() {
         movie?.let { bindMovie(it) }
         show?.let { bindShow(it) }
+        val key = movie?.key ?: show?.key
+        val poster = Meta.get(key ?: "")?.poster ?: movie?.logo ?: show?.logo
+        tintFromPoster(poster)
+    }
+
+    private var tinted: String? = null
+
+    /** Toma el color principal del póster y lo usa en los botones y detalles de la ficha. */
+    private fun tintFromPoster(url: String?) {
+        if (url == null || url == tinted) return
+        tinted = url
+        lifecycleScope.launch {
+            val req = coil.request.ImageRequest.Builder(this@DetailActivity)
+                .data(url).allowHardware(false).size(200).build()
+            val bmp = (coil.Coil.imageLoader(this@DetailActivity).execute(req).drawable
+                as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@launch
+            val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                androidx.palette.graphics.Palette.from(bmp).generate()
+            }
+            var c = palette.vibrantSwatch?.rgb ?: palette.lightVibrantSwatch?.rgb ?: palette.dominantSwatch?.rgb ?: return@launch
+            // Que se lea bien sobre fondo oscuro
+            if (androidx.core.graphics.ColorUtils.calculateLuminance(c) < 0.18) c = androidx.core.graphics.ColorUtils.blendARGB(c, 0xFFFFFFFF.toInt(), 0.35f)
+            applyTint(c)
+        }
+    }
+
+    private fun applyTint(color: Int) {
+        val d = resources.displayMetrics.density
+        fun round(fill: Int) = android.graphics.drawable.GradientDrawable().apply { setColor(fill); cornerRadius = 10 * d }
+        val states = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), round(0xFFFFFFFF.toInt()))
+            addState(intArrayOf(), round(color))
+        }
+        btnPlay.background = states
+        meta.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(color, 0xFFFFFFFF.toInt(), 0.45f))
+        episodesTitle.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+        findViewById<View>(R.id.d_accent_bar)?.setBackgroundColor(color)
     }
 
     // ---------- Película ----------

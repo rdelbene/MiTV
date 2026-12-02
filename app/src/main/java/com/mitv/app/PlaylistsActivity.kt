@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Pantalla "Mis listas": agregar, importar, editar, activar/desactivar, ordenar y borrar. */
-class PlaylistsActivity : AppCompatActivity() {
+class PlaylistsActivity : BaseActivity() {
 
     private lateinit var adapter: PlaylistAdapter
     private lateinit var serverInfo: TextView

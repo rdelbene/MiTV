@@ -10,7 +10,7 @@
     android:padding="18dp"
     android:visibility="gone">
 
-    <TextView style="@style/Txt.Overline" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/next_episode" android:textColor="@color/accent" />
+    <TextView style="@style/Txt.Overline" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/next_episode" android:textColor="?attr/colorAccent" />
 
     <TextView
         android:id="@+id/ne_title"

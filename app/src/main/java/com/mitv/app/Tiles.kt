@@ -15,7 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 
-enum class TileStyle { POSTER, LANDSCAPE, MORE }
+enum class TileStyle { POSTER, LANDSCAPE, MORE, SKELETON }
 
 /** Una tarjeta genérica: canal, película, serie o "ver todo". */
 class Tile(
@@ -47,6 +47,11 @@ sealed class Row {
 // ---------------------------------------------------------------- Tarjetas
 
 class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
+
+    companion object {
+        /** La pantalla principal escucha qué tarjeta tiene el foco. */
+        var onTileFocused: ((Tile) -> Unit)? = null
+    }
 
     var items: List<Tile> = emptyList(); private set
 
@@ -82,6 +87,7 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
             TileStyle.POSTER -> R.layout.item_tile_poster
             TileStyle.LANDSCAPE -> R.layout.item_tile_landscape
             TileStyle.MORE -> R.layout.item_tile_more
+            TileStyle.SKELETON -> R.layout.item_tile_skeleton
         }
         return VH(LayoutInflater.from(parent.context).inflate(layout, parent, false))
     }
@@ -90,6 +96,20 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val t = items[position]
+        if (t.style == TileStyle.SKELETON) {
+            // Brillo que va y viene mientras carga
+            if (holder.itemView.getTag(R.id.tile_frame) == null) {
+                val anim = android.animation.ObjectAnimator.ofFloat(holder.itemView, View.ALPHA, 0.35f, 1f).apply {
+                    duration = 900
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    startDelay = (position % 6) * 120L
+                    start()
+                }
+                holder.itemView.setTag(R.id.tile_frame, anim)
+            }
+            return
+        }
         holder.title.text = t.title
         holder.sub?.let {
             it.text = t.subtitle
@@ -110,6 +130,7 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
             t.onLongClick?.invoke(); t.onLongClick != null
         }
         holder.itemView.setOnFocusChangeListener { v, hasFocus ->
+            if (hasFocus) onTileFocused?.invoke(t)
             val s = if (hasFocus) 1.07f else 1f
             v.animate().scaleX(s).scaleY(s).translationZ(if (hasFocus) 12f else 0f).setDuration(160).start()
         }
@@ -313,6 +334,8 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
             },
         )
     }
+
+    fun skeleton() = Tile(title = "", style = TileStyle.SKELETON, onClick = {})
 
     fun more(label: String, onClick: () -> Unit) =
         Tile(title = label, style = TileStyle.MORE, onClick = onClick)

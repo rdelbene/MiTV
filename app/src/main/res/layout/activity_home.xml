@@ -1,99 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app"
-    android:orientation="vertical">
+    android:background="@drawable/bg_app">
+
+    <!-- Fondo dinámico: el póster marcado, borroso -->
+    <ImageView
+        android:id="@+id/backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/backdrop_scrim" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="28dp"
-        android:paddingTop="18dp"
-        android:paddingBottom="10dp">
-
-        <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:contentDescription="@null"
-            android:src="@drawable/ic_launcher" />
-
-        <TextView
-            android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+    
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="24dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/app_name"
-            android:textColor="@color/text"
-            android:textSize="22sp" />
-        <TextView
-            android:id="@+id/tab_home"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_home"
-            android:text="@string/tab_home" />
-        <TextView
-            android:id="@+id/tab_live"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_live"
-            android:text="@string/tab_live" />
-        <TextView
-            android:id="@+id/tab_movies"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_movie"
-            android:text="@string/tab_movies" />
-        <TextView
-            android:id="@+id/tab_series"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_series"
-            android:text="@string/tab_series" />
-        <TextView
-            android:id="@+id/tab_me"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_person"
-            android:text="@string/tab_me" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="28dp"
+            android:paddingTop="18dp"
+            android:paddingBottom="10dp">
+    
+            <ImageView
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_launcher" />
+    
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="24dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/app_name"
+                android:textColor="@color/text"
+                android:textSize="22sp" />
+            <TextView
+                android:id="@+id/tab_home"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_home"
+                android:text="@string/tab_home" />
+            <TextView
+                android:id="@+id/tab_live"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_live"
+                android:text="@string/tab_live" />
+            <TextView
+                android:id="@+id/tab_movies"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_movie"
+                android:text="@string/tab_movies" />
+            <TextView
+                android:id="@+id/tab_series"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_series"
+                android:text="@string/tab_series" />
+            <TextView
+                android:id="@+id/tab_me"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_person"
+                android:text="@string/tab_me" />
+    
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+    
+            <TextView
+                android:id="@+id/task_indicator"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_pulse"
+                android:textColor="@color/gold"
+                android:drawableTint="@color/gold"
+                android:textSize="13sp"
+                android:visibility="gone" />
+            <TextView
+                android:id="@+id/btn_voice"
+                style="@style/TopTab"
+                android:contentDescription="@string/voice"
+                android:drawableStart="@drawable/ic_mic"
+                android:drawablePadding="0dp"
+                android:paddingHorizontal="11dp" />
+    
+            <TextView
+                android:id="@+id/btn_search"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_search"
+                android:text="@string/tab_search" />
+            <TextView
+                android:id="@+id/clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:fontFamily="sans-serif-light"
+                android:textColor="@color/text"
+                android:textSize="20sp" />
+        </LinearLayout>
+    
+        <FrameLayout
+            android:id="@+id/page_container"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/task_indicator"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_pulse"
-            android:textColor="@color/gold"
-            android:drawableTint="@color/gold"
-            android:textSize="13sp"
-            android:visibility="gone" />
-        <TextView
-            android:id="@+id/btn_voice"
-            style="@style/TopTab"
-            android:contentDescription="@string/voice"
-            android:drawableStart="@drawable/ic_mic"
-            android:drawablePadding="0dp"
-            android:paddingHorizontal="11dp" />
-
-        <TextView
-            android:id="@+id/btn_search"
-            style="@style/TopTab"
-            android:drawableStart="@drawable/ic_search"
-            android:text="@string/tab_search" />
-        <TextView
-            android:id="@+id/clock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:fontFamily="sans-serif-light"
-            android:textColor="@color/text"
-            android:textSize="20sp" />
     </LinearLayout>
 
-    <FrameLayout
-        android:id="@+id/page_container"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-</LinearLayout>
+    <include layout="@layout/view_screensaver" />
+</FrameLayout>

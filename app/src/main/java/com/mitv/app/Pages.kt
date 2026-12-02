@@ -68,6 +68,12 @@ class HomePage(act: HomeActivity) : Page(act) {
         val shows = Library.shows.filter { !Parental.isHidden(ctx, it.category) }
         val rows = mutableListOf<Row>()
 
+        // Mientras cargan las listas: tarjetas "esqueleto"
+        if (Library.isEmpty && (Library.isLoading || !built)) {
+            adapter.submit(List(3) { i -> Row.Shelf(if (i == 0) "Cargando…" else "", List(8) { f.skeleton() }) })
+            return
+        }
+
         // Portada: lo que estabas viendo + destacados del día
         val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         val cont = UserData.continueWatching(ctx).filter { !Parental.isHidden(ctx, it.group) }
@@ -486,6 +492,7 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         view.findViewById<Button>(R.id.pf_tmdb).setOnClickListener { tmdbDialog() }
         view.findViewById<Button>(R.id.pf_health).setOnClickListener { healthMenu() }
         view.findViewById<Button>(R.id.pf_backup).setOnClickListener { backupMenu() }
+        view.findViewById<Button>(R.id.pf_look).setOnClickListener { lookMenu() }
     }
 
     // ---------- Pósters (TMDB) ----------
@@ -593,6 +600,41 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
         }
         ChannelMenu.search(act, null) { act.refreshAll(); updateInfo() }
+    }
+
+    // ---------- Apariencia ----------
+
+    private fun lookMenu() {
+        val accentName = Look.ACCENTS.firstOrNull { it.first == Look.accent(act) }?.second ?: "Azul"
+        val saver = Look.screensaverMinutes(act)
+        val opts = arrayOf(
+            "Color de la app: $accentName",
+            "Fondo con el póster marcado: " + if (Look.backdrop(act)) "Sí" else "No",
+            "Protector de pantalla: " + if (saver == 0) "apagado" else "a los $saver minutos",
+        )
+        AlertDialog.Builder(act)
+            .setCustomTitle(menuTitle(act, "Apariencia", null))
+            .setItems(opts) { _, w ->
+                when (w) {
+                    0 -> {
+                        val names = Look.ACCENTS.map { it.second }.toTypedArray()
+                        val cur = Look.ACCENTS.indexOfFirst { it.first == Look.accent(act) }
+                        AlertDialog.Builder(act).setTitle("Color de la app")
+                            .setSingleChoiceItems(names, cur) { d, i ->
+                                Look.setAccent(act, Look.ACCENTS[i].first); d.dismiss(); act.recreate()
+                            }.show()
+                    }
+                    1 -> { Look.setBackdrop(act, !Look.backdrop(act)); if (!Look.backdrop(act)) act.setBackdrop(null) }
+                    2 -> {
+                        val mins = intArrayOf(0, 2, 5, 10, 15, 30)
+                        val labels = mins.map { if (it == 0) "Apagado" else "A los $it minutos" }.toTypedArray()
+                        AlertDialog.Builder(act).setTitle("Protector de pantalla")
+                            .setSingleChoiceItems(labels, mins.indexOf(saver).coerceAtLeast(0)) { d, i ->
+                                Look.setScreensaverMinutes(act, mins[i]); d.dismiss()
+                            }.show()
+                    }
+                }
+            }.show()
     }
 
     // ---------- Copia de seguridad ----------

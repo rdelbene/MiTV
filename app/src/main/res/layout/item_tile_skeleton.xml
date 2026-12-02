@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="148dp"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="10dp"
+    android:focusable="false"
+    android:orientation="vertical">
+
+    <View
+        android:id="@+id/tile_frame"
+        android:layout_width="match_parent"
+        android:layout_height="216dp"
+        android:background="@drawable/bg_poster" />
+
+    <View
+        android:layout_width="110dp"
+        android:layout_height="12dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_skeleton_line" />
+
+    <View
+        android:layout_width="70dp"
+        android:layout_height="10dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_skeleton_line" />
+
+    <TextView
+        android:id="@+id/tile_title"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+</LinearLayout>
