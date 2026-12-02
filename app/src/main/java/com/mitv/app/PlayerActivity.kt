@@ -117,7 +117,7 @@ class PlayerActivity : AppCompatActivity() {
 
         listAdapter = ChannelRowAdapter(
             onClick = { i -> hideList(); switchTo(i) },
-            onLongClick = { e -> ChannelMenu.show(this, e) { listAdapter.notifyDataSetChanged() } },
+            onLongClick = { e -> ChannelMenu.show(this, e) { listAdapter.notifyItemRangeChanged(0, listAdapter.itemCount, "u") } },
             isFav = { UserData.isFav(this, it.key) },
             isCurrent = { it == PlayerQueue.index },
         )

@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><solid android:color="#00000000" /><stroke android:width="3dp" android:color="#FFFFFFFF" /><corners android:radius="12dp" /></shape>
+        <layer-list>
+            <!-- resplandor -->
+            <item>
+                <shape><stroke android:width="6dp" android:color="#594C8DFF" /><corners android:radius="12dp" /></shape>
+            </item>
+            <!-- borde azul -->
+            <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                <shape><stroke android:width="3dp" android:color="@color/accent" /><corners android:radius="10dp" /></shape>
+            </item>
+            <!-- filo blanco interior para que se vea sobre cualquier póster -->
+            <item android:left="5dp" android:top="5dp" android:right="5dp" android:bottom="5dp">
+                <shape><stroke android:width="1dp" android:color="#CCFFFFFF" /><corners android:radius="8dp" /></shape>
+            </item>
+        </layer-list>
     </item>
     <item>
         <shape><solid android:color="#00000000" /><corners android:radius="12dp" /></shape>

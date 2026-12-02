@@ -55,6 +55,13 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
         notifyDataSetChanged()
     }
 
+    /** Actualiza sin rearmar (mantiene el foco) si la cantidad no cambió. */
+    fun update(list: List<Tile>) {
+        if (list.size != items.size) { submit(list); return }
+        items = list
+        notifyItemRangeChanged(0, list.size, "u")
+    }
+
     class VH(view: View) : RecyclerView.ViewHolder(view) {
         val image: ImageView? = view.findViewById(R.id.tile_image)
         val title: TextView = view.findViewById(R.id.tile_title)
@@ -119,6 +126,22 @@ class RowsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     fun submit(list: List<Row>) {
         rows = list
         notifyDataSetChanged()
+    }
+
+    private fun shape(r: Row) = if (r is Row.Shelf) "S:" + r.title + ":" + r.tiles.size else "H"
+
+    /** Si las filas son las mismas, sólo refresca su contenido (no se pierde el lugar ni el foco). */
+    fun update(list: List<Row>) {
+        if (list.size != rows.size || list.indices.any { shape(list[it]) != shape(rows[it]) }) { submit(list); return }
+        rows = list
+        notifyItemRangeChanged(0, list.size, "u")
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isEmpty()) { onBindViewHolder(holder, position); return }
+        val r = rows[position]
+        if (r is Row.Shelf && holder is ShelfVH) holder.adapter.update(r.tiles)
+        // La portada no se toca para no cortar su rotación
     }
 
     override fun getItemViewType(position: Int) = if (rows[position] is Row.Hero) 0 else 1

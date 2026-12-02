@@ -30,6 +30,9 @@ class HomeActivity : AppCompatActivity() {
     private var currentTab = -1
     private val handler = Handler(Looper.getMainLooper())
     private var pendingTab: Runnable? = null
+    /** Mientras vale true, pasar por una pestaña no la abre (al volver de otra pantalla). */
+    private var tabGuardUntil = 0L
+    private var redirecting = false
     private val tickClock = object : Runnable {
         override fun run() {
             clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -104,7 +107,7 @@ class HomeActivity : AppCompatActivity() {
         tabs.forEachIndexed { i, tab ->
             // Con el control: pasar por la pestaña la abre; OK entra al contenido
             tab.setOnFocusChangeListener { _, has ->
-                if (has) {
+                if (has && !redirecting && System.currentTimeMillis() > tabGuardUntil) {
                     pendingTab?.let { handler.removeCallbacks(it) }
                     val r = Runnable { showTab(i) }
                     pendingTab = r
@@ -114,6 +117,22 @@ class HomeActivity : AppCompatActivity() {
             tab.setOnClickListener { showTab(i); pages[i]?.focusContent() }
         }
         findViewById<View>(R.id.btn_search).setOnClickListener { TileFactory.startSearch(this) }
+
+        // Al subir desde el contenido a la barra, el foco cae en la pestaña actual
+        // (no en la que quede más cerca), así no se cambia de sección sin querer.
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
+            if (new != null && new in tabs && old != null && old !in tabs &&
+                old.id != R.id.btn_search && old.id != R.id.btn_voice && old.id != R.id.task_indicator
+            ) {
+                val cur = tabs.getOrNull(currentTab)
+                if (cur != null && new !== cur) {
+                    redirecting = true
+                    pendingTab?.let { handler.removeCallbacks(it) }
+                    cur.requestFocus()
+                    redirecting = false
+                }
+            }
+        }
         findViewById<View>(R.id.btn_voice).setOnClickListener { voice.listen() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -137,6 +156,8 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Volviendo del reproductor/ficha: no cambiar de pestaña por el foco que restaura el sistema
+        tabGuardUntil = System.currentTimeMillis() + 1200
         handler.post(tickClock)
         updateTaskIndicator()
         lifecycleScope.launch {

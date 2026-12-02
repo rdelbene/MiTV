@@ -214,7 +214,16 @@ class GuideActivity : AppCompatActivity() {
     }
 
     private fun onCellLong(t: CellTag) {
-        ChannelMenu.show(this, t.channel) { adapter.notifyItemChanged(t.row) }
+        val cell = currentFocus
+        val idx = (cell?.parent as? ViewGroup)?.indexOfChild(cell) ?: 0
+        ChannelMenu.show(this, t.channel) {
+            adapter.notifyItemChanged(t.row)
+            // Volver a poner el foco en la misma celda
+            rows.post {
+                val h = rows.findViewHolderForAdapterPosition(t.row) as? GridAdapter.VH ?: return@post
+                h.cells.getChildAt(idx.coerceAtMost(h.cells.childCount - 1))?.requestFocus()
+            }
+        }
     }
 
     class CellTag(val row: Int, val channel: MediaEntry, val programme: Programme?)

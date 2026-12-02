@@ -51,16 +51,17 @@ class HomePage(act: HomeActivity) : Page(act) {
         setPadding(0, 6.dp(this), 0, 40.dp(this))
     }
     override val view: View = list
-    private val f = TileFactory(act) { build() }
+    private val f = TileFactory(act) { build(soft = true) }
 
-    override fun onShow() = build()
-    override fun refresh(changed: Boolean) = build()
+    private var built = false
+    override fun onShow() = build(soft = built)
+    override fun refresh(changed: Boolean) = build(soft = !changed && built)
 
     override fun focusContent() {
         list.post { list.getChildAt(0)?.findViewById<View>(R.id.hero_button)?.requestFocus() ?: list.requestFocus() }
     }
 
-    private fun build() {
+    private fun build(soft: Boolean = false) {
         val ctx = act
         val live = Library.visibleLive(ctx)
         val movies = Parental.visible(ctx, Library.movies)
@@ -116,7 +117,8 @@ class HomePage(act: HomeActivity) : Page(act) {
                 )
             )
         }
-        adapter.submit(rows)
+        if (soft) adapter.update(rows) else adapter.submit(rows)
+        built = true
     }
 }
 
@@ -142,7 +144,7 @@ class LivePage(act: HomeActivity) : Page(act) {
             // Celular: el primer toque muestra la vista previa; el segundo abre pantalla completa
             if (channels.isInTouchMode && i != focused) onChannelFocused(i, immediate = true) else openFull(i)
         },
-        onLongClick = { e -> ChannelMenu.show(act, e) { channelAdapter.notifyDataSetChanged() } },
+        onLongClick = { e -> ChannelMenu.show(act, e) { channelAdapter.refreshInPlace() } },
         isFav = { UserData.isFav(act, it.key) },
         isSelected = { it == focused && channels.isInTouchMode },
     )
@@ -182,11 +184,11 @@ class LivePage(act: HomeActivity) : Page(act) {
     override fun onDestroy() = onHide()
 
     override fun refresh(changed: Boolean) {
-        if (changed || current.isEmpty()) buildSections() else channelAdapter.notifyDataSetChanged()
+        if (changed || current.isEmpty()) buildSections() else channelAdapter.refreshInPlace()
     }
 
     override fun onEpgChanged() {
-        channelAdapter.notifyDataSetChanged()
+        channelAdapter.refreshInPlace()
         current.getOrNull(focused)?.let { showInfo(it) }
     }
 
@@ -249,7 +251,7 @@ class LivePage(act: HomeActivity) : Page(act) {
         current.getOrNull(i)?.let { showInfo(it) }
         handler.removeCallbacks(startPreview)
         handler.postDelayed(startPreview, if (immediate) 0 else 700)
-        if (immediate) channelAdapter.notifyDataSetChanged()
+        if (immediate) channelAdapter.refreshInPlace()
     }
 
     private fun showInfo(e: MediaEntry) {
@@ -320,6 +322,9 @@ class LiveChannelAdapter(
 
     fun submit(list: List<MediaEntry>) { items = list; notifyDataSetChanged() }
 
+    /** Redibuja textos (guía, favoritos, caídos) sin perder el canal marcado. */
+    fun refreshInPlace() = notifyItemRangeChanged(0, items.size, "u")
+
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val num: TextView = v.findViewById(R.id.lc_num)
         val logo: ImageView = v.findViewById(R.id.lc_logo)
@@ -369,7 +374,7 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
     private val portrait = isPortrait(view)
     private val sectionAdapter = SectionAdapter(onSelected = { showSection(it) }, onAction = { }, chips = portrait)
     private val tiles = TileAdapter()
-    private val f = TileFactory(act) { current?.let { showSection(it) } }
+    private val f = TileFactory(act) { current?.let { showSection(it, soft = true) } }
     private var sections: List<Section> = emptyList()
     private var current: Section? = null
 
@@ -382,8 +387,8 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         grid.adapter = tiles
     }
 
-    override fun onShow() { if (sections.isEmpty()) build() else current?.let { showSection(it) } }
-    override fun refresh(changed: Boolean) { if (changed || sections.isEmpty()) build() else current?.let { showSection(it) } }
+    override fun onShow() { if (sections.isEmpty()) build() else current?.let { showSection(it, soft = true) } }
+    override fun refresh(changed: Boolean) { if (changed || sections.isEmpty()) build() else current?.let { showSection(it, soft = true) } }
 
     override fun focusContent() {
         grid.post { grid.getChildAt(0)?.requestFocus() ?: categories.requestFocus() }
@@ -423,7 +428,8 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         showSection(list[start])
     }
 
-    private fun showSection(s: Section) {
+    private fun showSection(s: Section, soft: Boolean = false) {
+        val same = soft && current?.id == s.id
         current = s
         title.text = s.label
         val result: List<Tile>
@@ -454,7 +460,7 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
             else if (s.id == "fav") emptyMsg = "Mantené apretado OK sobre una película para agregarla a favoritas."
         }
         if (Library.errors.isNotEmpty() && result.isEmpty()) emptyMsg += "\n\nNo se pudo cargar: " + Library.errors.joinToString("\n")
-        tiles.submit(result)
+        if (same) tiles.update(result) else tiles.submit(result)
         empty.text = if (emptyMsg.isEmpty() && result.isEmpty()) "Nada por acá todavía." else emptyMsg
         empty.visibility = if (result.isEmpty()) View.VISIBLE else View.GONE
     }
