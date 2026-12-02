@@ -50,6 +50,34 @@ object Epg {
         notifyChanged()
     }
 
+    /** Programas que todavía no terminaron cuyo título contiene lo buscado. */
+    fun search(query: String, channels: List<MediaEntry>, limit: Int = 60): List<Pair<MediaEntry, Programme>> {
+        val q = Text.norm(query)
+        if (q.length < 2 || data.isEmpty()) return emptyList()
+        val now = System.currentTimeMillis()
+        return channels.asSequence()
+            .flatMap { ch -> programmes(ch).asSequence().filter { it.stop > now && q in Text.norm(it.title) }.map { ch to it } }
+            .sortedBy { it.second.start }
+            .take(limit)
+            .toList()
+    }
+
+    /** "Ahora", "Hoy 21:00", "Mañana 18:30", "vie 20:00" */
+    fun whenLabel(p: Programme): String {
+        val now = System.currentTimeMillis()
+        if (p.start <= now && p.stop > now) return "Ahora"
+        val cal = java.util.Calendar.getInstance()
+        val today = cal.get(java.util.Calendar.DAY_OF_YEAR)
+        cal.timeInMillis = p.start
+        val day = cal.get(java.util.Calendar.DAY_OF_YEAR)
+        val hm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(p.start)
+        return when (day - today) {
+            0 -> "Hoy $hm"
+            1 -> "Mañana $hm"
+            else -> SimpleDateFormat("EEE HH:mm", Locale("es", "AR")).format(p.start)
+        }
+    }
+
     fun programmes(e: MediaEntry): List<Programme> {
         val d = data
         val id = e.tvgId?.lowercase()?.takeIf { d.containsKey(it) }

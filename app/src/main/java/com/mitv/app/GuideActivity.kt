@@ -79,6 +79,7 @@ class GuideActivity : BaseActivity() {
         findViewById<Button>(R.id.btn_guide_prev).setOnClickListener { shift(-HOUR) }
         findViewById<Button>(R.id.btn_guide_next).setOnClickListener { shift(+HOUR) }
         findViewById<Button>(R.id.btn_guide_now).setOnClickListener { resetWindow(); refresh() }
+        findViewById<Button>(R.id.btn_guide_search).setOnClickListener { TileFactory.startSearch(this) }
 
         Epg.addListener(epgListener)
         lifecycleScope.launch {

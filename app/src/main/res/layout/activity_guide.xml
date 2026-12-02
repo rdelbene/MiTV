@@ -27,6 +27,7 @@
                 android:textSize="22sp"
                 android:fontFamily="sans-serif-medium" />
 
+            <Button android:id="@+id/btn_guide_search" style="@style/GuideChip" android:drawableStart="@drawable/ic_search" android:text="@string/tab_search" />
             <Button android:id="@+id/btn_guide_fav" style="@style/GuideChip" android:drawableStart="@drawable/ic_star" android:text="@string/guide_fav" />
             <Button android:id="@+id/btn_guide_info" style="@style/GuideChip" android:text="@string/guide_with_info" />
             <Button android:id="@+id/btn_guide_all" style="@style/GuideChip" android:text="@string/guide_all" />

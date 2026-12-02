@@ -27,6 +27,13 @@ object Look {
     fun screensaverMinutes(ctx: Context) = prefs(ctx).getInt("saver_min", 5)
     fun setScreensaverMinutes(ctx: Context, m: Int) = prefs(ctx).edit().putInt("saver_min", m).apply()
 
+    fun normalize(ctx: Context) = prefs(ctx).getBoolean("normalize", true)
+    fun setNormalize(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("normalize", on).apply()
+
+    /** Ventana flotante al salir de la app (sólo celular). */
+    fun pip(ctx: Context) = prefs(ctx).getBoolean("pip", true)
+    fun setPip(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("pip", on).apply()
+
     fun resizeMode(ctx: Context) = prefs(ctx).getInt("resize", 0)
     fun setResizeMode(ctx: Context, m: Int) = prefs(ctx).edit().putInt("resize", m).apply()
 

@@ -96,12 +96,48 @@ class SearchActivity : BaseActivity() {
         val movies = Parental.visible(this, Library.search(q, liveMode = false)).filter { it.kind == Kind.MOVIE }
         val shows = Library.searchShows(q).filter { !Parental.isHidden(this, it.category) }
         val rows = mutableListOf<Row>()
-        if (channels.isNotEmpty()) rows += Row.Shelf("📺  Canales (${channels.size})", channels.take(40).map { f.channel(it, channels) })
-        if (movies.isNotEmpty()) rows += Row.Shelf("🎬  Películas (${movies.size})", movies.take(40).map { f.movie(it) })
-        if (shows.isNotEmpty()) rows += Row.Shelf("📼  Series (${shows.size})", shows.take(40).map { f.show(it) })
+        val live = Library.visibleLive(this)
+        val guide = Epg.search(q, live)
+        if (channels.isNotEmpty()) rows += Row.Shelf("Canales (${channels.size})", channels.take(40).map { f.channel(it, channels) }, R.drawable.ic_live)
+        if (guide.isNotEmpty()) rows += Row.Shelf("En la guía (${guide.size})", guide.map { (ch, p) -> guideTile(ch, p, live) }, R.drawable.ic_guide)
+        if (movies.isNotEmpty()) rows += Row.Shelf("Películas (${movies.size})", movies.take(40).map { f.movie(it) }, R.drawable.ic_movie)
+        if (shows.isNotEmpty()) rows += Row.Shelf("Series (${shows.size})", shows.take(40).map { f.show(it) }, R.drawable.ic_series)
         adapter.submit(rows)
         info.text = if (rows.isEmpty()) "No se encontró nada para \"$q\"." else
-            "${channels.size + movies.size + shows.size} resultados para \"$q\""
+            "${channels.size + guide.size + movies.size + shows.size} resultados para \"$q\""
+    }
+
+    /** Un programa de la guía: si está en el aire lo abre; si no, ofrece recordar o grabar. */
+    private fun guideTile(ch: MediaEntry, p: Programme, live: List<MediaEntry>): Tile {
+        val now = System.currentTimeMillis()
+        val airing = p.start <= now && p.stop > now
+        return Tile(
+            title = p.title,
+            subtitle = Epg.whenLabel(p) + "  ·  " + ch.name,
+            image = ch.logo,
+            progress = if (airing) p.progress() else null,
+            style = TileStyle.LANDSCAPE,
+            onClick = {
+                if (airing) Launcher.play(this, ch, live, 0)
+                else {
+                    val r = Reminders.Reminder(ch.key, ch.name, p.title, p.start)
+                    val has = Reminders.has(this, r.channelKey, r.start)
+                    androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setCustomTitle(menuTitle(this, p.title, "${Epg.whenLabel(p)}  ·  ${ch.name}"))
+                        .setItems(arrayOf(if (has) "Quitar recordatorio" else "Recordarme cuando empiece", "Programar grabación", "Ver el canal ahora")) { _, w ->
+                            when (w) {
+                                0 -> if (has) Reminders.remove(this, r) else {
+                                    Reminders.add(this, r)
+                                    android.widget.Toast.makeText(this, "Te aviso cuando empiece", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                                1 -> RecordUi.scheduleProgramme(this, ch, p)
+                                2 -> Launcher.play(this, ch, live, 0)
+                            }
+                        }.show()
+                }
+            },
+            onLongClick = { ChannelMenu.show(this, ch) { search() } },
+        )
     }
 
     override fun onDestroy() {

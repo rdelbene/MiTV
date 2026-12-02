@@ -83,6 +83,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     private var pipPlayer: ExoPlayer? = null
     private var pipEntry: MediaEntry? = null
     private var pickingPip = false
+    private val leveler = Leveler()
     private val hideControls = Runnable { liveControls.visibility = View.GONE; playerView.requestFocus() }
     private val tick = object : Runnable {
         override fun run() { onTick(); handler.postDelayed(this, 1000) }
@@ -166,6 +167,8 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             .setBackBuffer(10 * 60_000, true)
             .build()
         val p = ExoPlayer.Builder(this).setLoadControl(load).build()
+        leveler.attach(p.audioSessionId, Look.normalize(this))
+        if (android.os.Build.VERSION.SDK_INT >= 31 && !isTv()) pipParams()?.let { setPictureInPictureParams(it) }
         p.addListener(listener)
         handler.post(tick)
         playerView.player = p
@@ -178,6 +181,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     override fun onStop() {
         stopPip()
         saveProgress()
+        leveler.release()
         player?.release()
         player = null
         if (::playerView.isInitialized) playerView.player = null
@@ -267,6 +271,10 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     }
 
     private val listener = object : Player.Listener {
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            leveler.attach(audioSessionId, Look.normalize(this@PlayerActivity))
+        }
+
         override fun onPlayerError(error: PlaybackException) {
             val e = current ?: return
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -393,6 +401,52 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onLongPress(e: MotionEvent) { showOptions() }
         })
+    }
+
+    /** Ya estaba abierto (por ejemplo en ventana flotante) y elegiste otra cosa para ver. */
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val e = current ?: return
+        if (player == null) return   // se prepara solo en onStart
+        saveProgress()
+        prevIndex = -1
+        urlIndex = Health.bestIndex(e)
+        prepare(intent.getLongExtra(EXTRA_START, 0L))
+    }
+
+    // ---------- Ventana flotante (celular) ----------
+
+    private fun pipParams(): android.app.PictureInPictureParams? {
+        if (android.os.Build.VERSION.SDK_INT < 26) return null
+        val b = android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9))
+        if (android.os.Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(Look.pip(this) && !isTv()).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    private fun canPip() = android.os.Build.VERSION.SDK_INT >= 26 && !isTv() && Look.pip(this) &&
+        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+        player?.isPlaying == true
+
+    /** Al tocar Inicio o cambiar de app, sigue en una ventanita. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (canPip() && android.os.Build.VERSION.SDK_INT < 31) pipParams()?.let { enterPictureInPictureMode(it) }
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        if (inPip) {
+            banner.visibility = View.GONE
+            liveControls.visibility = View.GONE
+            listPanel.visibility = View.GONE
+            nextEp.visibility = View.GONE
+            stopPip()
+            playerView.useController = false
+            playerView.hideController()
+        } else {
+            playerView.useController = current?.isLive != true
+        }
     }
 
     // ---------- Control remoto desde el celular ----------
@@ -537,7 +591,17 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         opts += "Audio: " + (audio.firstOrNull { it.selected }?.label ?: "automático") to { chooseTrack(C.TRACK_TYPE_AUDIO, audio) }
         opts += "Subtítulos: " + (subs.firstOrNull { it.selected }?.label ?: "desactivados") to { chooseTrack(C.TRACK_TYPE_TEXT, subs) }
         opts += "Formato de imagen: " + resizeLabel() to { chooseResize() }
+        opts += "Volumen parejo entre canales: " + (if (Look.normalize(this)) "Sí" else "No") to {
+            val on = !Look.normalize(this)
+            Look.setNormalize(this, on)
+            player?.let { leveler.attach(it.audioSessionId, on) }
+            leveler.setEnabled(on)
+            toast(if (on) "Volumen parejo activado" else "Volumen parejo desactivado")
+        }
         opts += "Apagado automático: " + SleepTimer.label() to { SleepTimer.chooser(this) }
+        if (!isTv()) opts += "Ventana flotante al salir: " + (if (Look.pip(this)) "Sí" else "No") to {
+            Look.setPip(this, !Look.pip(this))
+        }
         current?.let { e ->
             if (e.isLive) opts += "Grabar este canal" to { RecordUi.recordLive(this, e) }
             else if (!e.url.startsWith("file:")) opts += "Descargar para ver sin conexión" to { RecordUi.download(this, e) }

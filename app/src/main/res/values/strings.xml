@@ -38,7 +38,7 @@
     <string name="live_full">Pantalla completa</string>
     <string name="live_guide">Guía</string>
     <string name="restart">Desde el principio</string>
-    <string name="search_hint">Buscar canales, películas y series…</string>
+    <string name="search_hint">Buscar canales, programas, películas y series…</string>
     <string name="search_hint_info">Escribí o usá el micrófono del teclado.</string>
     <string name="pf_lists">Mis listas</string>
     <string name="pf_guide">Guía de canales</string>
