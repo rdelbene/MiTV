@@ -13,12 +13,14 @@ data class MediaEntry(
     val group: String,
     val tvgId: String?,
     val kind: Kind,
+    /** Si el usuario renombró el canal, conserva la identidad original. */
+    val fixedKey: String? = null,
 ) {
     val url: String get() = urls.first()
     val isLive: Boolean get() = kind == Kind.LIVE
 
     /** Identidad para favoritos y para detectar duplicados. */
-    val key: String = when (kind) {
+    val key: String = fixedKey ?: when (kind) {
         Kind.LIVE -> "live:" + Text.norm(name)
         Kind.MOVIE -> "movie:" + Text.norm(name)
         Kind.SERIES -> "series:" + Text.norm(group) + "/" + Text.norm(name)

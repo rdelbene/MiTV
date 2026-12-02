@@ -20,7 +20,7 @@ object Parental {
     @Volatile private var cache: Triple<String, Set<String>, Boolean>? = null
 
     private fun prefs(ctx: Context) =
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        ctx.applicationContext.getSharedPreferences(Profiles.prefsName(ctx, PREFS), Context.MODE_PRIVATE)
 
     private fun state(ctx: Context): Triple<String, Set<String>, Boolean> {
         cache?.let { return it }

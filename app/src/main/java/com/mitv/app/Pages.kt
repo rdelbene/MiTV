@@ -347,7 +347,7 @@ class LiveChannelAdapter(
 
     override fun onBindViewHolder(h: VH, position: Int) {
         val e = items[position]
-        h.num.text = (position + 1).toString()
+        h.num.text = (ChannelPrefs.number(h.itemView.context, e.key) ?: (position + 1)).toString()
         h.name.text = e.name
         h.fav.visibility = if (isFav(e)) View.VISIBLE else View.GONE
         h.itemView.alpha = if (Health.isDead(e)) 0.45f else 1f
@@ -531,11 +531,13 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             if (Health.isRunning) "Detener la revisión (${Health.checked} de ${Health.total})" else "Revisar todos los canales ahora",
             if (AltFinder.isRunning) "Detener la búsqueda de señales" else "Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
             "Ocultar canales sin señal: " + if (Health.hideDead(act)) "Sí" else "No",
+            "Canales que ocultaste (${ChannelPrefs.hiddenCount(act)})",
+            "Quitar nombres y números personalizados",
         )
         AlertDialog.Builder(act)
             .setCustomTitle(
                 menuTitle(
-                    act, "Canales caídos",
+                    act, "Canales",
                     (if (act.isTv()) "En el TV la revisión también se hace sola una vez por día."
                     else "En el celular todo es a pedido, para no gastar batería.") +
                         " Para un canal puntual: mantené apretado el canal."
@@ -550,6 +552,10 @@ class ProfilePage(act: HomeActivity) : Page(act) {
                     }
                     1 -> if (AltFinder.isRunning) { AltFinder.cancel(); toast("Búsqueda detenida") } else findAlternatives()
                     2 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
+                    3 -> hiddenChannels()
+                    4 -> AlertDialog.Builder(act).setTitle("¿Quitar nombres y números propios?")
+                        .setPositiveButton("Quitar") { _, _ -> ChannelPrefs.clearCustom(act); act.refreshAll() }
+                        .setNegativeButton("Cancelar", null).show()
                 }
                 updateInfo()
             }
@@ -592,6 +598,23 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         }
         if (Library.errors.isNotEmpty()) sb.append("No se pudo cargar:\n").append(Library.errors.joinToString("\n"))
         info.text = sb
+    }
+
+    private fun hiddenChannels() {
+        val keys = ChannelPrefs.hiddenKeys(act).toList()
+        if (keys.isEmpty()) { toast("No ocultaste ningún canal. Se ocultan manteniendo apretado un canal."); return }
+        val byKey = Library.live.associateBy { it.key }
+        val names = keys.map { byKey[it]?.name ?: it.removePrefix("live:") }.toTypedArray()
+        val show = BooleanArray(keys.size)
+        AlertDialog.Builder(act).setTitle("Marcá los que querés volver a mostrar")
+            .setMultiChoiceItems(names, show) { _, i, c -> show[i] = c }
+            .setPositiveButton("Mostrar") { _, _ ->
+                keys.forEachIndexed { i, k -> if (show[i]) ChannelPrefs.setHidden(act, k, false) }
+                act.refreshAll(); updateInfo()
+            }
+            .setNeutralButton("Mostrar todos") { _, _ -> ChannelPrefs.unhideAll(act); act.refreshAll(); updateInfo() }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     /** Búsqueda de señales para todos los canales caídos (con progreso y botón para detener). */

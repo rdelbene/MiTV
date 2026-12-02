@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pip_frame"
+    android:layout_width="340dp"
+    android:layout_height="191dp"
+    android:layout_gravity="top|end"
+    android:layout_margin="28dp"
+    android:background="@drawable/bg_pip"
+    android:padding="3dp"
+    android:visibility="gone">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/pip_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:focusable="false" />
+
+    <TextView
+        android:id="@+id/pip_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="8dp"
+        android:background="@drawable/bg_badge"
+        android:fontFamily="sans-serif-medium"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="2dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="12sp" />
+</FrameLayout>

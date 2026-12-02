@@ -27,6 +27,9 @@ object Look {
     fun screensaverMinutes(ctx: Context) = prefs(ctx).getInt("saver_min", 5)
     fun setScreensaverMinutes(ctx: Context, m: Int) = prefs(ctx).edit().putInt("saver_min", m).apply()
 
+    fun resizeMode(ctx: Context) = prefs(ctx).getInt("resize", 0)
+    fun setResizeMode(ctx: Context, m: Int) = prefs(ctx).edit().putInt("resize", m).apply()
+
     fun accentStyle(ctx: Context): Int = when (accent(ctx)) {
         "Violet" -> R.style.Accent_Violet
         "Green" -> R.style.Accent_Green
@@ -51,9 +54,53 @@ object Look {
 
 /** Base de todas las pantallas: aplica el color elegido y las transiciones. */
 open class BaseActivity : AppCompatActivity() {
+    private val tickHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() { checkTimers(); tickHandler.postDelayed(this, 10_000) }
+    }
+    private var sleepDialog: androidx.appcompat.app.AlertDialog? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         theme.applyStyle(Look.accentStyle(this), true)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        tickHandler.post(ticker)
+    }
+
+    override fun onPause() {
+        tickHandler.removeCallbacks(ticker)
+        super.onPause()
+    }
+
+    private fun checkTimers() {
+        // Recordatorios de la guía
+        for (r in Reminders.takeDue(this)) {
+            val ch = Library.visibleLive(this).firstOrNull { it.key == r.channelKey }
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setCustomTitle(menuTitle(this, "Está empezando", "${r.title}  ·  ${r.channelName}"))
+                .setPositiveButton("Ver ahora") { _, _ -> if (ch != null) Launcher.play(this, ch, Library.visibleLive(this), 0) }
+                .setNegativeButton("Cerrar", null)
+                .show()
+        }
+        // Apagado automático: aviso 60 s antes y cierre
+        val end = SleepTimer.endAt
+        if (end <= 0) return
+        val left = end - System.currentTimeMillis()
+        if (left <= 0) {
+            SleepTimer.set(0)
+            sleepDialog?.dismiss()
+            finishAffinity()
+        } else if (left <= 60_000 && !SleepTimer.warned) {
+            SleepTimer.warned = true
+            sleepDialog = androidx.appcompat.app.AlertDialog.Builder(this)
+                .setCustomTitle(menuTitle(this, "MiTV se apaga en 1 minuto", "Apagado automático"))
+                .setPositiveButton("Seguir mirando") { _, _ -> SleepTimer.set(0) }
+                .setNegativeButton("Cerrar ahora") { _, _ -> SleepTimer.set(0); finishAffinity() }
+                .show()
+        }
     }
 
     override fun startActivity(intent: android.content.Intent?) {

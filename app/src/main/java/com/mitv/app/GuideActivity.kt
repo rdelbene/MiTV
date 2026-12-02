@@ -208,8 +208,25 @@ class GuideActivity : BaseActivity() {
         if (p == null || (p.start <= now && p.stop > now) || p.stop <= now) {
             Launcher.play(this, t.channel, adapter.items, 0)
         } else {
+            // Programa futuro: recordatorio
             val f = SimpleDateFormat("HH:mm", Locale.getDefault())
-            Toast.makeText(this, "\"${p.title}\" empieza a las ${f.format(p.start)} en ${t.channel.name}", Toast.LENGTH_LONG).show()
+            val r = Reminders.Reminder(t.channel.key, t.channel.name, p.title, p.start)
+            val has = Reminders.has(this, r.channelKey, r.start)
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setCustomTitle(menuTitle(this, p.title, "${t.channel.name}  ·  empieza a las ${f.format(p.start)}"))
+                .setItems(arrayOf(if (has) "Quitar recordatorio" else "Recordarme cuando empiece")) { _, _ ->
+                    if (has) {
+                        Reminders.remove(this, r)
+                        Toast.makeText(this, "Recordatorio quitado", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Reminders.add(this, r)
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+                        }
+                        Toast.makeText(this, "Te aviso a las ${f.format(p.start)}", Toast.LENGTH_SHORT).show()
+                    }
+                    adapter.notifyItemChanged(t.row)
+                }.show()
         }
     }
 
@@ -261,6 +278,10 @@ class GuideActivity : BaseActivity() {
                 val cell = inflater.inflate(R.layout.item_guide_cell, h.cells, false) as TextView
                 cell.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, (end - start).toFloat())
                 cell.text = p?.title ?: if (progs.isEmpty()) "Sin guía  ·  OK para ver el canal" else "—"
+                // Campanita en los programas con recordatorio
+                val bell = p != null && Reminders.has(this@GuideActivity, e.key, p.start)
+                cell.setCompoundDrawablesRelativeWithIntrinsicBounds(if (bell) R.drawable.ic_clock else 0, 0, 0, 0)
+                cell.compoundDrawablePadding = (6 * resources.displayMetrics.density).toInt()
                 cell.gravity = Gravity.CENTER_VERTICAL
                 cell.isActivated = p != null && p.start <= now && p.stop > now
                 val tag = CellTag(position, e, p)

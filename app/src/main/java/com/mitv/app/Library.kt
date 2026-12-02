@@ -133,7 +133,8 @@ object Library {
     fun applyAlternatives(ctx: Context) { live = mergeAlternatives(ctx, live) }
 
     /** Canales a mostrar: sin categorías ocultas ni (si se eligió) canales caídos. */
-    fun visibleLive(ctx: Context): List<MediaEntry> = Health.filter(ctx, Parental.visible(ctx, live))
+    fun visibleLive(ctx: Context): List<MediaEntry> =
+        ChannelPrefs.apply(ctx, Health.filter(ctx, Parental.visible(ctx, live)))
 
     val movies: List<MediaEntry> get() = vod.filter { it.kind == Kind.MOVIE }
 

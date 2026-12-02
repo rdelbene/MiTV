@@ -30,7 +30,7 @@ object UserData {
     fun resetCache() { favs = null; progress = null }
 
     private fun prefs(ctx: Context) =
-        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        ctx.applicationContext.getSharedPreferences(Profiles.prefsName(ctx, PREFS), Context.MODE_PRIVATE)
 
     // ---------- Favoritos ----------
 
@@ -51,7 +51,7 @@ object UserData {
     }
 
     fun favorites(ctx: Context, entries: List<MediaEntry>): List<MediaEntry> =
-        entries.filter { isFav(ctx, it.key) }
+        ChannelPrefs.sortFavorites(ctx, entries.filter { isFav(ctx, it.key) })
 
     // ---------- Canales recientes ----------
 
@@ -69,7 +69,7 @@ object UserData {
         (prefs(ctx).getString(KEY_RECENT, "") ?: "").lines().filter { it.isNotBlank() }
 
     fun recentChannels(ctx: Context): List<MediaEntry> {
-        val byKey = Library.live.associateBy { it.key }
+        val byKey = Library.visibleLive(ctx).associateBy { it.key }
         return recentKeys(ctx).mapNotNull { byKey[it] }
     }
 

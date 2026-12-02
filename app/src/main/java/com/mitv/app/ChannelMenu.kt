@@ -13,29 +13,70 @@ object ChannelMenu {
 
     fun show(act: AppCompatActivity, e: MediaEntry, onChanged: () -> Unit) {
         val fav = UserData.isFav(act, e.key)
-        val state = when {
-            Health.isDead(e) -> "Sin señal en la última revisión"
-            e.urls.size > 1 -> "${e.urls.size} señales disponibles"
-            else -> e.group
+        val num = ChannelPrefs.number(act, e.key)
+        val state = listOfNotNull(
+            num?.let { "Canal $it" },
+            when {
+                Health.isDead(e) -> "Sin señal en la última revisión"
+                e.urls.size > 1 -> "${e.urls.size} señales disponibles"
+                else -> e.group
+            },
+        ).joinToString("  ·  ")
+        val opts = mutableListOf<Pair<String, () -> Unit>>()
+        opts += (if (fav) "Quitar de favoritos" else "Agregar a favoritos") to {
+            val now = UserData.toggleFav(act, e.key)
+            toast(act, if (now) "Agregado a favoritos" else "Quitado de favoritos")
+            onChanged()
         }
-        val opts = arrayOf(
-            if (fav) "Quitar de favoritos" else "Agregar a favoritos",
-            "Probar si funciona",
-            "Buscar señal nueva (máx. 45 s)",
-        )
+        if (fav) {
+            val favs = UserData.favorites(act, Library.visibleLive(act))
+            val i = favs.indexOfFirst { it.key == e.key }
+            if (i > 0) opts += "Subir en favoritos" to { ChannelPrefs.moveFavorite(act, favs, e.key, -1); onChanged() }
+            if (i in 0 until favs.size - 1) opts += "Bajar en favoritos" to { ChannelPrefs.moveFavorite(act, favs, e.key, +1); onChanged() }
+        }
+        opts += "Probar si funciona" to { test(act, e, onChanged) }
+        opts += "Buscar señal nueva (máx. 45 s)" to { search(act, e, onChanged) }
+        opts += (if (num != null) "Cambiar número ($num)" else "Asignarle un número") to { numberDialog(act, e, onChanged) }
+        opts += "Cambiar nombre" to { renameDialog(act, e, onChanged) }
+        opts += "Ocultar este canal" to {
+            ChannelPrefs.setHidden(act, e.key, true)
+            toast(act, "Canal oculto. Se vuelve a mostrar desde Mi MiTV → Canales.")
+            onChanged()
+        }
         AlertDialog.Builder(act)
             .setCustomTitle(menuTitle(act, e.name, state))
-            .setItems(opts) { _, w ->
-                when (w) {
-                    0 -> {
-                        val now = UserData.toggleFav(act, e.key)
-                        toast(act, if (now) "Agregado a favoritos" else "Quitado de favoritos")
-                        onChanged()
-                    }
-                    1 -> test(act, e, onChanged)
-                    2 -> search(act, e, onChanged)
-                }
+            .setItems(opts.map { it.first }.toTypedArray()) { _, w -> opts[w].second() }
+            .show()
+    }
+
+    private fun renameDialog(act: AppCompatActivity, e: MediaEntry, onChanged: () -> Unit) {
+        val input = android.widget.EditText(act).apply {
+            setText(ChannelPrefs.customName(act, e.key) ?: e.name)
+            setSingleLine()
+            selectAll()
+        }
+        AlertDialog.Builder(act).setTitle("Nombre del canal").setView(input)
+            .setPositiveButton("Guardar") { _, _ -> ChannelPrefs.rename(act, e.key, input.text.toString()); onChanged() }
+            .setNeutralButton("Original") { _, _ -> ChannelPrefs.rename(act, e.key, null); onChanged() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun numberDialog(act: AppCompatActivity, e: MediaEntry, onChanged: () -> Unit) {
+        val input = android.widget.EditText(act).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+            setText(ChannelPrefs.number(act, e.key)?.toString() ?: "")
+            hint = "Ej: 11"
+        }
+        AlertDialog.Builder(act).setTitle("Número de ${e.name}")
+            .setMessage("Con ese número lo elegís desde el control y aparece primero en la lista.")
+            .setView(input)
+            .setPositiveButton("Guardar") { _, _ ->
+                ChannelPrefs.setNumber(act, e.key, input.text.toString().toIntOrNull()?.takeIf { it > 0 }); onChanged()
             }
+            .setNeutralButton("Quitar") { _, _ -> ChannelPrefs.setNumber(act, e.key, null); onChanged() }
+            .setNegativeButton("Cancelar", null)
             .show()
     }
 

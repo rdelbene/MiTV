@@ -50,7 +50,7 @@
     <string name="guide_now">Ahora</string>
     <string name="guide_next">1 h</string>
     <string name="pf_tmdb">Pósters y sinopsis</string>
-    <string name="pf_health">Canales caídos</string>
+    <string name="pf_health">Canales</string>
     <string name="live_pick_touch">Tocá un canal para la vista previa</string>
     <string name="live_full_short"></string>
     <string name="hdr_categories">Categorías</string>
@@ -68,4 +68,8 @@
     <string name="voice">Voz</string>
     <string name="pf_backup">Copia de seguridad</string>
     <string name="pf_look">Apariencia</string>
+    <string name="lv_prev">Canal anterior</string>
+    <string name="lv_pip">Dos canales a la vez</string>
+    <string name="lv_swap">Intercambiar canales</string>
+    <string name="lv_opts">Opciones</string>
 </resources>

@@ -10,5 +10,6 @@
     android:longClickable="true"
     android:maxLines="2"
     android:paddingHorizontal="8dp"
+    android:drawableTint="@color/tab_text_cell"
     android:textColor="@color/tab_text_cell"
     android:textSize="13sp" />

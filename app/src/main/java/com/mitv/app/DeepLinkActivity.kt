@@ -11,8 +11,15 @@ class DeepLinkActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val url = intent?.data?.getQueryParameter("u")
+        val ch = intent?.data?.getQueryParameter("ch")
         lifecycleScope.launch {
             if (Library.isEmpty) Library.load(this@DeepLinkActivity)
+            if (ch != null) {
+                val live = Library.visibleLive(this@DeepLinkActivity)
+                live.firstOrNull { it.key == ch }?.let { Launcher.play(this@DeepLinkActivity, it, live, 0) }
+                    ?: startActivity(Intent(this@DeepLinkActivity, SplashActivity::class.java))
+                finish(); return@launch
+            }
             val entry = url?.let { u -> Library.vod.firstOrNull { it.url == u } ?: UserData.getProgress(this@DeepLinkActivity, u)?.entry }
             if (entry == null) {
                 startActivity(Intent(this@DeepLinkActivity, SplashActivity::class.java))

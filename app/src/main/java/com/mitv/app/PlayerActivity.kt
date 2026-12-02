@@ -18,6 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -68,6 +72,17 @@ class PlayerActivity : BaseActivity() {
     private lateinit var neTitle: TextView
     private lateinit var neCount: TextView
     private var nextDismissedFor = -1
+
+    // Canal anterior, números, segundo canal
+    private var prevIndex = -1
+    private lateinit var numEntry: TextView
+    private val digits = StringBuilder()
+    private val commitDigits = Runnable { goToNumber() }
+    private lateinit var pipFrame: View
+    private lateinit var pipView: PlayerView
+    private var pipPlayer: ExoPlayer? = null
+    private var pipEntry: MediaEntry? = null
+    private var pickingPip = false
     private val hideControls = Runnable { liveControls.visibility = View.GONE; playerView.requestFocus() }
     private val tick = object : Runnable {
         override fun run() { onTick(); handler.postDelayed(this, 1000) }
@@ -104,6 +119,20 @@ class PlayerActivity : BaseActivity() {
         findViewById<View>(R.id.lv_fwd).setOnClickListener { seekLive(+30_000); poke() }
         findViewById<View>(R.id.lv_live).setOnClickListener { goLive(); poke() }
         findViewById<View>(R.id.lv_list).setOnClickListener { liveControls.visibility = View.GONE; showList() }
+        findViewById<View>(R.id.lv_prev).setOnClickListener { previousChannel(); poke() }
+        findViewById<View>(R.id.lv_pip).setOnClickListener {
+            if (pipEntry != null) { stopPip(); poke() }
+            else { pickingPip = true; liveControls.visibility = View.GONE; showList()
+                toast("Elegí el segundo canal") }
+        }
+        findViewById<View>(R.id.lv_swap).setOnClickListener { swapPip(); poke() }
+        findViewById<View>(R.id.lv_opts).setOnClickListener { showOptions() }
+
+        numEntry = findViewById(R.id.num_entry)
+        pipFrame = findViewById(R.id.pip_frame)
+        pipView = findViewById(R.id.pip_view)
+        pipView.useController = false
+        playerView.resizeMode = Look.resizeMode(this)
 
         nextEp = findViewById(R.id.next_ep)
         neTitle = findViewById(R.id.ne_title)
@@ -116,7 +145,11 @@ class PlayerActivity : BaseActivity() {
         channelList = findViewById(R.id.channel_list)
 
         listAdapter = ChannelRowAdapter(
-            onClick = { i -> hideList(); switchTo(i) },
+            onClick = { i ->
+                hideList()
+                if (pickingPip) { pickingPip = false; PlayerQueue.items.getOrNull(i)?.let { startPip(it) } }
+                else switchTo(i)
+            },
             onLongClick = { e -> ChannelMenu.show(this, e) { listAdapter.notifyItemRangeChanged(0, listAdapter.itemCount, "u") } },
             isFav = { UserData.isFav(this, it.key) },
             isCurrent = { it == PlayerQueue.index },
@@ -142,6 +175,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onStop() {
+        stopPip()
         saveProgress()
         player?.release()
         player = null
@@ -183,14 +217,7 @@ class PlayerActivity : BaseActivity() {
 
     private fun startMedia(e: MediaEntry, url: String, startPos: Long) {
         val p = player ?: return
-        val builder = MediaItem.Builder()
-            .setUri(url)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(e.title).build())
-        val lower = url.lowercase()
-        when {
-            "m3u8" in lower -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
-            ".mpd" in lower -> builder.setMimeType(MimeTypes.APPLICATION_MPD)
-        }
+        val builder = itemBuilder(e, url)
         if (e.isLive) UserData.addRecentChannel(this, e)
         playerView.useController = !e.isLive
         if (e.isLive) playerView.hideController()
@@ -201,8 +228,21 @@ class PlayerActivity : BaseActivity() {
         showBanner()
     }
 
+    private fun itemBuilder(e: MediaEntry, url: String): MediaItem.Builder {
+        val builder = MediaItem.Builder()
+            .setUri(url)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(e.title).build())
+        val lower = url.lowercase()
+        when {
+            "m3u8" in lower -> builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            ".mpd" in lower -> builder.setMimeType(MimeTypes.APPLICATION_MPD)
+        }
+        return builder
+    }
+
     private fun switchTo(index: Int) {
         if (index == PlayerQueue.index || index !in PlayerQueue.items.indices) return
+        prevIndex = PlayerQueue.index
         nextEp.visibility = View.GONE
         saveProgress()
         PlayerQueue.index = index
@@ -275,6 +315,17 @@ class PlayerActivity : BaseActivity() {
             if (nextEp.visibility == View.VISIBLE && event.keyCode == KeyEvent.KEYCODE_BACK) {
                 nextDismissedFor = PlayerQueue.index; nextEp.visibility = View.GONE; return true
             }
+            if (event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_SETTINGS) { showOptions(); return true }
+            if (!e.isLive && event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER && event.repeatCount == 1) { showOptions(); return true }
+            if (e.isLive) {
+                val d = when (event.keyCode) {
+                    in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> event.keyCode - KeyEvent.KEYCODE_0
+                    in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> event.keyCode - KeyEvent.KEYCODE_NUMPAD_0
+                    else -> -1
+                }
+                if (d >= 0) { onDigit(d); return true }
+                if (event.keyCode == KeyEvent.KEYCODE_LAST_CHANNEL) { previousChannel(); return true }
+            }
             if (e.isLive) when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
                     togglePause(); showControls(); return true
@@ -313,6 +364,7 @@ class PlayerActivity : BaseActivity() {
     private val gestures by lazy {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
+            override fun onLongPress(e: MotionEvent) { showOptions() }
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 showControls(); return true
             }
@@ -332,7 +384,185 @@ class PlayerActivity : BaseActivity() {
             gestures.onTouchEvent(ev)
             return true
         }
+        if (e != null && !e.isLive) vodGestures.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
+    }
+
+    private val vodGestures by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onLongPress(e: MotionEvent) { showOptions() }
+        })
+    }
+
+    // ---------- Canal anterior y números ----------
+
+    private fun previousChannel() {
+        if (prevIndex in PlayerQueue.items.indices && prevIndex != PlayerQueue.index) switchTo(prevIndex)
+        else toast("Todavía no hay un canal anterior")
+    }
+
+    private fun onDigit(d: Int) {
+        if (digits.length >= 4) digits.clear()
+        digits.append(d)
+        numEntry.text = digits
+        numEntry.visibility = View.VISIBLE
+        handler.removeCallbacks(commitDigits)
+        handler.postDelayed(commitDigits, 1500)
+    }
+
+    /** Primero busca un canal con ese número propio; si no, la posición en la lista. */
+    private fun goToNumber() {
+        val n = digits.toString().toIntOrNull()
+        digits.clear()
+        numEntry.visibility = View.GONE
+        if (n == null || n <= 0) return
+        val queue = PlayerQueue.items
+        val inQueue = queue.indexOfFirst { ChannelPrefs.number(this, it.key) == n }
+        when {
+            inQueue >= 0 -> switchTo(inQueue)
+            else -> {
+                val all = Library.visibleLive(this)
+                val e = all.firstOrNull { ChannelPrefs.number(this, it.key) == n }
+                when {
+                    e != null -> playEntry(e, all)
+                    n - 1 in queue.indices -> switchTo(n - 1)
+                    else -> toast("No hay canal $n")
+                }
+            }
+        }
+    }
+
+    /** Cambia a un canal que puede no estar en la lista actual. */
+    private fun playEntry(e: MediaEntry, queue: List<MediaEntry>) {
+        saveProgress()
+        prevIndex = -1
+        PlayerQueue.set(queue, e)
+        urlIndex = Health.bestIndex(e)
+        prepare(0)
+    }
+
+    // ---------- Dos canales a la vez ----------
+
+    private fun startPip(e: MediaEntry) {
+        stopPip()
+        val p = ExoPlayer.Builder(this).build()
+        p.volume = 0f   // el sonido es del canal grande
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                toast("No se pudo abrir el segundo canal (puede que el equipo no soporte dos a la vez)")
+                stopPip()
+            }
+        })
+        pipView.player = p
+        p.setMediaItem(itemBuilder(e, e.urls[Health.bestIndex(e)]).build())
+        p.prepare()
+        p.playWhenReady = true
+        pipPlayer = p
+        pipEntry = e
+        findViewById<TextView>(R.id.pip_name).text = e.name
+        pipFrame.visibility = View.VISIBLE
+        findViewById<View>(R.id.lv_swap).visibility = View.VISIBLE
+    }
+
+    private fun stopPip() {
+        pipPlayer?.release()
+        pipPlayer = null
+        pipEntry = null
+        if (::pipFrame.isInitialized) {
+            pipView.player = null
+            pipFrame.visibility = View.GONE
+            findViewById<View>(R.id.lv_swap).visibility = View.GONE
+        }
+    }
+
+    /** El chico pasa a ser el grande y viceversa. */
+    private fun swapPip() {
+        val small = pipEntry ?: return
+        val big = current ?: return
+        stopPip()
+        val i = PlayerQueue.items.indexOf(small)
+        if (i >= 0) switchTo(i) else playEntry(small, PlayerQueue.items)
+        startPip(big)
+    }
+
+    // ---------- Opciones: audio, subtítulos, imagen, apagado ----------
+
+    private class TrackOpt(val group: Tracks.Group, val index: Int, val label: String, val selected: Boolean)
+
+    private fun langLabel(f: Format, i: Int): String {
+        val lang = f.language?.takeIf { it.isNotBlank() && it != "und" }?.let {
+            java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale("es")).replaceFirstChar { c -> c.uppercase() }
+        }
+        val extra = if (f.channelCount >= 6) "5.1" else null
+        return listOfNotNull(f.label, lang, extra).distinct().joinToString("  ·  ").ifEmpty { "Pista ${i + 1}" }
+    }
+
+    private fun tracks(type: Int): List<TrackOpt> {
+        val p = player ?: return emptyList()
+        return p.currentTracks.groups.filter { it.type == type }.flatMap { g ->
+            (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
+                TrackOpt(g, i, langLabel(g.getTrackFormat(i), i), g.isTrackSelected(i))
+            }
+        }
+    }
+
+    private fun resizeLabel() = when (playerView.resizeMode) {
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "Zoom (llenar recortando)"
+        AspectRatioFrameLayout.RESIZE_MODE_FILL -> "Estirar"
+        else -> "Ajustar (original)"
+    }
+
+    private fun showOptions() {
+        val audio = tracks(C.TRACK_TYPE_AUDIO)
+        val subs = tracks(C.TRACK_TYPE_TEXT)
+        val opts = mutableListOf<Pair<String, () -> Unit>>()
+        opts += "Audio: " + (audio.firstOrNull { it.selected }?.label ?: "automático") to { chooseTrack(C.TRACK_TYPE_AUDIO, audio) }
+        opts += "Subtítulos: " + (subs.firstOrNull { it.selected }?.label ?: "desactivados") to { chooseTrack(C.TRACK_TYPE_TEXT, subs) }
+        opts += "Formato de imagen: " + resizeLabel() to { chooseResize() }
+        opts += "Apagado automático: " + SleepTimer.label() to { SleepTimer.chooser(this) }
+        if (current?.isLive == true) {
+            opts += (if (pipEntry != null) "Cerrar el segundo canal" else "Ver dos canales a la vez") to {
+                if (pipEntry != null) stopPip() else { pickingPip = true; liveControls.visibility = View.GONE; showList(); toast("Elegí el segundo canal") }
+            }
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setCustomTitle(menuTitle(this, "Opciones", current?.title))
+            .setItems(opts.map { it.first }.toTypedArray()) { _, w -> opts[w].second() }
+            .show()
+    }
+
+    private fun chooseTrack(type: Int, list: List<TrackOpt>) {
+        val p = player ?: return
+        val isText = type == C.TRACK_TYPE_TEXT
+        if (list.isEmpty()) {
+            toast(if (isText) "Este contenido no trae subtítulos" else "Este contenido tiene una sola pista de audio"); return
+        }
+        val labels = (if (isText) listOf("Desactivados") else emptyList()) + list.map { it.label }
+        val sel = list.indexOfFirst { it.selected }.let { if (isText) it + 1 else it.coerceAtLeast(0) }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(if (isText) "Subtítulos" else "Audio")
+            .setSingleChoiceItems(labels.toTypedArray(), sel) { d, w ->
+                val b = p.trackSelectionParameters.buildUpon()
+                if (isText && w == 0) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                else {
+                    val o = list[if (isText) w - 1 else w]
+                    b.setTrackTypeDisabled(type, false)
+                        .setOverrideForType(TrackSelectionOverride(o.group.mediaTrackGroup, o.index))
+                }
+                p.trackSelectionParameters = b.build()
+                d.dismiss()
+            }.show()
+    }
+
+    private fun chooseResize() {
+        val modes = intArrayOf(AspectRatioFrameLayout.RESIZE_MODE_FIT, AspectRatioFrameLayout.RESIZE_MODE_ZOOM, AspectRatioFrameLayout.RESIZE_MODE_FILL)
+        val labels = arrayOf("Ajustar (original)", "Zoom (llenar recortando)", "Estirar")
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Formato de imagen")
+            .setSingleChoiceItems(labels, modes.indexOf(playerView.resizeMode).coerceAtLeast(0)) { d, w ->
+                playerView.resizeMode = modes[w]
+                Look.setResizeMode(this, modes[w])
+                d.dismiss()
+            }.show()
     }
 
     // ---------- Pausar y retroceder la TV en vivo ----------
