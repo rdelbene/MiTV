@@ -64,7 +64,7 @@ class RecordingsPage(act: HomeActivity) : Page(act) {
         bar.progress = if (total > 0) ((used * 1000) / total).toInt() else 0
         val vols = Recordings.volumes(act)
         val q = Recordings.defaultQuality(act)
-        where.text = "Se guardan en: ${Recordings.volumeLabel(act, vols[Recordings.volumeIndex(act)])}  ·  " +
+        where.text = "Se guardan en: ${Recordings.whereLabel(act)}  ·  " +
             "Calidad por defecto: ${q.label.substringBefore(" (")} (≈ ${"%.1f".format(q.gbPerHour)} GB por hora)"
         adapter.update(recs)
         empty.visibility = if (recs.isEmpty()) View.VISIBLE else View.GONE
@@ -87,6 +87,17 @@ class RecordingsPage(act: HomeActivity) : Page(act) {
         val opts = mutableListOf<Pair<String, () -> Unit>>()
         if (r.playable && !r.isScheduled) opts += "Ver" to { open(r) }
         if (r.isActive) opts += "Detener la grabación" to { RecordService.stop(act, r.id) }
+        if (r.playable && !r.isActive && !r.isScheduled) {
+            opts += "Editar (cortar)" to { EditorActivity.open(act, r.id) }
+            opts += "Compartir" to { RecordShare.share(act, r) }
+        }
+        if (!r.isScheduled) opts += "Ubicación del archivo" to {
+            AlertDialog.Builder(act).setTitle("Ubicación")
+                .setMessage(r.file + "\n\n" + (if (r.file.contains("/Android/data/")) "Carpeta privada de MiTV: se borra si desinstalás la app."
+                    else "Carpeta pública: la ven otras apps y no se borra al desinstalar MiTV.") +
+                    "\n\nTambién podés bajarla al celular desde la página de MiTV (sección Grabaciones).")
+                .setPositiveButton("Listo", null).show()
+        }
         if (r.isScheduled) opts += "Cancelar la grabación programada" to { Recordings.delete(act, r.id) }
         if (!r.isScheduled) opts += "Borrar" to {
             AlertDialog.Builder(act).setTitle("¿Borrar \"${r.title}\"?")

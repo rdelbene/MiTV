@@ -133,16 +133,67 @@ object Recordings {
     fun volumeLabel(ctx: Context, f: File): String =
         if (volumes(ctx).indexOf(f) <= 0) "Memoria del equipo" else "Pendrive / tarjeta"
 
-    fun dir(ctx: Context): File {
+    /** Guardar en la carpeta pública Películas/MiTV (no se borra al desinstalar). */
+    fun isPublic(ctx: Context) = prefs(ctx).getBoolean("public", false)
+    fun setPublic(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("public", on).apply()
+
+    fun publicDir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MiTV")
+
+    /** Android 10 no deja escribir directo en carpetas públicas: se graba en la privada y se copia al terminar. */
+    fun publicNeedsCopy() = Build.VERSION.SDK_INT == 29
+
+    fun whereLabel(ctx: Context): String =
+        if (isPublic(ctx)) "Carpeta Películas/MiTV (pública)"
+        else volumeLabel(ctx, volumes(ctx)[volumeIndex(ctx)]) + " (privada de MiTV)"
+
+    fun privateDir(ctx: Context): File {
         val vols = volumes(ctx)
         val i = prefs(ctx).getInt("volume", 0).coerceIn(0, vols.size - 1)
         return File(vols[i], "MiTV").apply { mkdirs() }
     }
 
+    fun dir(ctx: Context): File =
+        if (isPublic(ctx) && !publicNeedsCopy()) publicDir().apply { mkdirs() }.takeIf { it.canWrite() } ?: privateDir(ctx)
+        else privateDir(ctx)
+
+    /**
+     * Al terminar una grabación o edición: si se eligió la carpeta pública, la deja visible
+     * para otras apps (en Android 10 la copia ahí). Devuelve la ruta final.
+     */
+    fun publish(ctx: Context, path: String): String {
+        val f = File(path)
+        if (!f.exists() || !isPublic(ctx)) return path
+        val mime = if (path.endsWith(".mp4")) "video/mp4" else if (path.endsWith(".mkv")) "video/x-matroska" else "video/mp2t"
+        if (publicNeedsCopy()) {
+            try {
+                if (freeBytes(ctx) < f.length() + MIN_FREE) return path   // no entra la copia: queda en la privada
+                val r = ctx.contentResolver
+                val v = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MiTV")
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = r.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v) ?: return path
+                r.openOutputStream(uri)?.use { out -> f.inputStream().use { it.copyTo(out, 1 shl 20) } }
+                v.clear(); v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                r.update(uri, v, null, null)
+                val dest = File(publicDir(), f.name)
+                f.delete()
+                return dest.path
+            } catch (_: Exception) { return path }
+        }
+        // Android 11+ (o 9 con permiso): ya está en la carpeta pública; avisar a la galería
+        android.media.MediaScannerConnection.scanFile(ctx.applicationContext, arrayOf(path), arrayOf(mime), null)
+        return path
+    }
+
     fun setVolume(ctx: Context, i: Int) = prefs(ctx).edit().putInt("volume", i).apply()
     fun volumeIndex(ctx: Context) = prefs(ctx).getInt("volume", 0).coerceIn(0, volumes(ctx).size - 1)
 
-    fun freeBytes(ctx: Context): Long = try { StatFs(dir(ctx).path).availableBytes } catch (_: Exception) { 0 }
+    fun freeBytes(ctx: Context): Long = try { StatFs(dir(ctx).path).availableBytes } catch (_: Exception) {
+        try { StatFs(privateDir(ctx).path).availableBytes } catch (_: Exception) { 0 }
+    }
 
     fun usedBytes(ctx: Context): Long = all(ctx).sumOf { File(it.file).length() }
 

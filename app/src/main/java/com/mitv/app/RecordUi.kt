@@ -146,7 +146,7 @@ object RecordUi {
         val limit = Recordings.limitBytes(act)
         val opts = arrayOf(
             "Calidad por defecto: " + Recordings.defaultQuality(act).label,
-            "Guardar en: " + Recordings.volumeLabel(act, vols[vol]) + if (vols.size > 1) "" else " (conectá un pendrive para más espacio)",
+            "Guardar en: " + Recordings.whereLabel(act),
             "Límite para grabaciones: " + if (limit == 0L) "sin límite" else Recordings.gb(limit),
         )
         AlertDialog.Builder(act)
@@ -163,10 +163,24 @@ object RecordUi {
                     1 -> {
                         val labels = vols.mapIndexed { i, f ->
                             val free = try { android.os.StatFs(f.path).availableBytes } catch (_: Exception) { 0L }
-                            (if (i == 0) "Memoria del equipo" else "Pendrive / tarjeta $i") + "  ·  libre ${Recordings.gb(free)}"
-                        }.toTypedArray()
+                            (if (i == 0) "Memoria del equipo (privada: se borra al desinstalar)" else "Pendrive / tarjeta $i (privada)") + "  ·  libre ${Recordings.gb(free)}"
+                        } + "Carpeta Películas/MiTV (pública: la ven otras apps y no se borra al desinstalar)"
+                        val sel = if (Recordings.isPublic(act)) vols.size else vol
                         AlertDialog.Builder(act).setTitle("Guardar grabaciones en")
-                            .setSingleChoiceItems(labels, vol) { d, i -> Recordings.setVolume(act, i); d.dismiss(); onChanged() }.show()
+                            .setSingleChoiceItems(labels.toTypedArray(), sel) { d, i ->
+                                d.dismiss()
+                                if (i == vols.size) {
+                                    if (android.os.Build.VERSION.SDK_INT <= 28) {
+                                        act.requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 11)
+                                    }
+                                    Recordings.setPublic(act, true)
+                                    toast(act, "Las próximas grabaciones se guardan en Películas/MiTV")
+                                } else {
+                                    Recordings.setPublic(act, false)
+                                    Recordings.setVolume(act, i)
+                                }
+                                onChanged()
+                            }.show()
                     }
                     2 -> {
                         val gbs = longArrayOf(0, 1, 2, 3, 4, 8)

@@ -140,6 +140,22 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                     method == "POST" && path == "/api/remote/cmd" -> {
                         Remote.command(ctx, JSONObject(text).optString("c")); json(c, 200, JSONObject().put("ok", true))
                     }
+                    method == "GET" && path == "/api/rec/list" -> {
+                        val arr = JSONArray()
+                        Recordings.all(ctx).filter { it.playable && !it.isScheduled }.forEach { r ->
+                            arr.put(JSONObject().put("id", r.id).put("t", r.title)
+                                .put("s", Recordings.gb(java.io.File(r.file).length()))
+                                .put("d", RecAdapter.describe(r)).put("rec", r.isActive))
+                        }
+                        send(c, 200, "application/json", arr.toString().toByteArray())
+                    }
+                    method == "GET" && path == "/rec" -> {
+                        val id = parts[1].substringAfter("id=", "").substringBefore('&')
+                        val r = Recordings.get(ctx, id)
+                        val f = r?.let { java.io.File(it.file) }
+                        if (r == null || f == null || !f.exists()) send(c, 404, "text/plain", "No encontrada".toByteArray())
+                        else sendFile(c, f, r.title.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim() + "." + f.extension)
+                    }
                     method == "GET" && path == "/api/backup" ->
                         send(
                             c, 200, "application/json; charset=utf-8", Backup.export(ctx).toByteArray(),
@@ -197,6 +213,20 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                 "Cache-Control: no-store\r\n" + extraHeaders + "Connection: close\r\n\r\n").toByteArray()
         )
         out.write(data)
+        out.flush()
+    }
+
+    /** Envía un archivo grande sin cargarlo en memoria (descarga de grabaciones). */
+    private fun sendFile(c: Socket, f: java.io.File, name: String) {
+        val out = c.getOutputStream()
+        val enc = java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        out.write(
+            ("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${f.length()}\r\n" +
+                "Content-Disposition: attachment; filename=\"grabacion.${f.extension}\"; filename*=UTF-8''$enc\r\n" +
+                "Connection: close\r\n\r\n").toByteArray()
+        )
+        c.soTimeout = 0
+        f.inputStream().use { it.copyTo(out, 256 * 1024) }
         out.flush()
     }
 
@@ -275,6 +305,9 @@ button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16p
 <p style="color:#9aa3b2;margin:0">Clave gratuita de themoviedb.org (Configuración → API). Sirve para pósters, sinopsis y puntaje de las películas.</p>
 <input id="tmdb" placeholder="Clave de API de TMDB" autocapitalize="off">
 <button onclick="saveTmdb()">Guardar clave</button></section>
+<section><h3>Grabaciones</h3>
+<p style="color:#9aa3b2;margin:0 0 6px">Tocá una para bajarla a este dispositivo.</p>
+<div id="recs">Cargando…</div></section>
 <section><h3>Copia de seguridad</h3>
 <p style="color:#9aa3b2;margin:0">Guarda tus listas, favoritos, "seguir viendo", guías, clave de TMDB y control parental en un archivo.</p>
 <button onclick="location.href='/api/backup'">Descargar copia</button>
@@ -298,6 +331,8 @@ function loadTmdb(){fetch('/api/tmdb').then(function(r){return r.json()}).then(f
 function saveTmdb(){post('/api/tmdb',{key:$$('tmdb').value}).then(function(){msg('Clave guardada ✔ Buscando pósters…')}).catch(function(e){msg(e.message)})}
 function restore(){var f=$$('rb').files[0];if(!f){msg('Elegí el archivo de la copia');return}if(!confirm('Esto reemplaza tus listas, favoritos y ajustes actuales. ¿Seguir?'))return;var r=new FileReader();r.onload=function(){post('/api/restore',{data:r.result}).then(function(j){msg(j.msg);load();loadEpg();loadTmdb()}).catch(function(e){msg(e.message)})};r.readAsText(f)}
 function addXtream(){msg('Conectando…');post('/api/add-xtream',{name:$$('xn').value,server:$$('xs').value,user:$$('xu').value,pass:$$('xp').value}).then(function(){msg('Servicio agregado ✔');$$('xp').value='';load()}).catch(function(e){msg(e.message)})}
+function recs(){fetch('/api/rec/list').then(function(r){return r.json()}).then(function(a){var h='';a.forEach(function(x){h+='<div class="pl"><div><b>'+esc(x.t)+'</b><br><small>'+esc(x.d)+'</small></div><div class="btns">'+(x.rec?'<small>grabando…</small>':'<a href="/rec?id='+x.id+'"><button>Bajar '+esc(x.s)+'</button></a>')+'</div></div>'});$$('recs').innerHTML=h||'No hay grabaciones.'})}
+recs();
 var CH=[];
 function tab(n){$$('ctl').style.display=n==1?'':'none';$$('cfg').style.display=n==2?'':'none';$$('t1').className=n==1?'':'tg';$$('t2').className=n==2?'':'tg'}
 function cmd(c){post('/api/remote/cmd',{c:c}).then(state)}

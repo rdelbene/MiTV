@@ -149,6 +149,7 @@ class RecordService : Service() {
                     val g = File(path.substringBeforeLast('.') + "." + ext)
                     if (f.renameTo(g)) path = g.path
                 }
+                path = Recordings.publish(app, path)
                 val size = File(path).length()
                 Recordings.update(app, id) {
                     it.copy(state = if (size == 0L && state != "failed") "failed" else state,
