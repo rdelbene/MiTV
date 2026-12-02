@@ -34,6 +34,7 @@ object ChannelMenu {
             if (i > 0) opts += "Subir en favoritos" to { ChannelPrefs.moveFavorite(act, favs, e.key, -1); onChanged() }
             if (i in 0 until favs.size - 1) opts += "Bajar en favoritos" to { ChannelPrefs.moveFavorite(act, favs, e.key, +1); onChanged() }
         }
+        opts += "Grabar este canal" to { RecordUi.recordLive(act, e) }
         opts += "Probar si funciona" to { test(act, e, onChanged) }
         opts += "Buscar señal nueva (máx. 45 s)" to { search(act, e, onChanged) }
         opts += (if (num != null) "Cambiar número ($num)" else "Asignarle un número") to { numberDialog(act, e, onChanged) }

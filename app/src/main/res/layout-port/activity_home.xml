@@ -128,6 +128,12 @@
                 android:drawableStart="@drawable/ic_series"
                 android:text="@string/tab_series" />
             <TextView
+                android:id="@+id/tab_rec"
+                style="@style/TopTab"
+                android:drawableStart="@drawable/ic_record"
+                android:text="@string/tab_rec" />
+
+            <TextView
                 android:id="@+id/tab_me"
                 style="@style/TopTab"
                 android:drawableStart="@drawable/ic_person"

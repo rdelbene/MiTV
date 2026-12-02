@@ -127,6 +127,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         }
         findViewById<View>(R.id.lv_swap).setOnClickListener { swapPip(); poke() }
         findViewById<View>(R.id.lv_opts).setOnClickListener { showOptions() }
+        findViewById<View>(R.id.lv_rec).setOnClickListener { current?.let { RecordUi.recordLive(this, it) } }
 
         numEntry = findViewById(R.id.num_entry)
         pipFrame = findViewById(R.id.pip_frame)
@@ -537,6 +538,10 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         opts += "Subtítulos: " + (subs.firstOrNull { it.selected }?.label ?: "desactivados") to { chooseTrack(C.TRACK_TYPE_TEXT, subs) }
         opts += "Formato de imagen: " + resizeLabel() to { chooseResize() }
         opts += "Apagado automático: " + SleepTimer.label() to { SleepTimer.chooser(this) }
+        current?.let { e ->
+            if (e.isLive) opts += "Grabar este canal" to { RecordUi.recordLive(this, e) }
+            else if (!e.url.startsWith("file:")) opts += "Descargar para ver sin conexión" to { RecordUi.download(this, e) }
+        }
         if (current?.isLive == true) {
             opts += (if (pipEntry != null) "Cerrar el segundo canal" else "Ver dos canales a la vez") to {
                 if (pipEntry != null) stopPip() else { pickingPip = true; liveControls.visibility = View.GONE; showList(); toast("Elegí el segundo canal") }

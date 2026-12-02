@@ -46,7 +46,7 @@ class HomeActivity : BaseActivity() {
     private val ssNext = object : Runnable {
         override fun run() { nextSaverImage(); handler.postDelayed(this, 9_000) }
     }
-    private val pages = arrayOfNulls<Page>(5)
+    private val pages = arrayOfNulls<Page>(6)
     private var currentTab = -1
     private val handler = Handler(Looper.getMainLooper())
     private var pendingTab: Runnable? = null
@@ -106,7 +106,7 @@ class HomeActivity : BaseActivity() {
     }
     /** Pósters nuevos o revisión de canales: actualiza el resumen; el resto se ve al volver a la pestaña. */
     private val statusListener: () -> Unit = {
-        (pages[4] as? ProfilePage)?.refresh(false)
+        (pages[5] as? ProfilePage)?.refresh(false)
         updateTaskIndicator()
     }
 
@@ -130,6 +130,7 @@ class HomeActivity : BaseActivity() {
             findViewById(R.id.tab_live),
             findViewById(R.id.tab_movies),
             findViewById(R.id.tab_series),
+            findViewById(R.id.tab_rec),
             findViewById(R.id.tab_me),
         )
         tabs.forEachIndexed { i, tab ->
@@ -188,6 +189,7 @@ class HomeActivity : BaseActivity() {
         })
 
         ServerHub.start(this)   // página del celular: listas, ajustes y control remoto
+        Recordings.fixInterrupted(this)
         Epg.addListener(epgListener)
         Meta.addListener(statusListener)
         Health.addListener(statusListener)
@@ -395,7 +397,7 @@ class HomeActivity : BaseActivity() {
         page.view.alpha = 0f
         page.view.translationY = 14 * resources.displayMetrics.density
         page.view.animate().alpha(1f).translationY(0f).setDuration(220).start()
-        if (i == 1 || i == 4) setBackdrop(null)
+        if (i == 1 || i >= 4) setBackdrop(null)
         page.onShow()
     }
 
@@ -404,6 +406,7 @@ class HomeActivity : BaseActivity() {
         1 -> LivePage(this)
         2 -> VodPage(this, series = false)
         3 -> VodPage(this, series = true)
+        4 -> RecordingsPage(this)
         else -> ProfilePage(this)
     }
 

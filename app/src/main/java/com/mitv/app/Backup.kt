@@ -16,7 +16,7 @@ object Backup {
         java.io.File(ctx.applicationInfo.dataDir, "shared_prefs").list().orEmpty()
             .filter { it.startsWith("mitv") && it.endsWith(".xml") }
             .map { it.removeSuffix(".xml") }
-            .filter { it != "mitv_watchnext" }
+            .filter { it != "mitv_watchnext" && it != "mitv_recordings" }
     /** Datos que se recalculan solos y no hace falta copiar. */
     private val SKIP = mapOf("mitv_health" to setOf("status", "last_run"))
 

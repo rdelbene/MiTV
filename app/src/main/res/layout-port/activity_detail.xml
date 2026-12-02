@@ -110,6 +110,15 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp" />
+
+                <Button
+                    android:id="@+id/d_download"
+                    style="@style/GhostButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:drawableStart="@drawable/ic_download"
+                    android:text="@string/download" />
             </LinearLayout>
         </HorizontalScrollView>
 

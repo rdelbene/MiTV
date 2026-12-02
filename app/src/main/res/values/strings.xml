@@ -27,7 +27,7 @@
     <string name="server_no_network">📱 Conectá el equipo a la WiFi para poder cargar listas desde el celular.</string>
     <string name="server_off">No se pudo iniciar la carga desde el celular. Usá los botones de abajo.</string>
     <string name="tab_home">Inicio</string>
-    <string name="tab_live">TV en vivo</string>
+    <string name="tab_live">En vivo</string>
     <string name="tab_movies">Películas</string>
     <string name="tab_series">Series</string>
     <string name="tab_me">Mi MiTV</string>
@@ -76,4 +76,10 @@
     <string name="who_watching_hint">Mantené apretado un perfil para cambiarle el nombre o borrarlo</string>
     <string name="profile">Perfil</string>
     <string name="add_xtream">Agregar Xtream Codes</string>
+    <string name="tab_rec">Grabaciones</string>
+    <string name="rec_storage">Almacenamiento</string>
+    <string name="rec_settings">Ajustes</string>
+    <string name="rec_empty">Todavía no grabaste nada.\n\nPara grabar un canal: mientras lo mirás, OK → botón de grabar, o mantené apretado el canal.\nPara programar: en la Guía, elegí un programa que todavía no empezó.\nPara descargar una película o episodio: botón Descargar en su ficha.</string>
+    <string name="lv_rec">Grabar</string>
+    <string name="download">Descargar</string>
 </resources>

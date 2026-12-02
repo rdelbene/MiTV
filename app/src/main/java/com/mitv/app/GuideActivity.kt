@@ -214,7 +214,8 @@ class GuideActivity : BaseActivity() {
             val has = Reminders.has(this, r.channelKey, r.start)
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setCustomTitle(menuTitle(this, p.title, "${t.channel.name}  ·  empieza a las ${f.format(p.start)}"))
-                .setItems(arrayOf(if (has) "Quitar recordatorio" else "Recordarme cuando empiece")) { _, _ ->
+                .setItems(arrayOf(if (has) "Quitar recordatorio" else "Recordarme cuando empiece", "Programar grabación")) { _, which ->
+                    if (which == 1) { RecordUi.scheduleProgramme(this, t.channel, p); return@setItems }
                     if (has) {
                         Reminders.remove(this, r)
                         Toast.makeText(this, "Recordatorio quitado", Toast.LENGTH_SHORT).show()

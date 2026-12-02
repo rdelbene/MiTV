@@ -91,11 +91,11 @@
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
         <item name="android:gravity">center_vertical</item>
-        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:paddingHorizontal">13dp</item>
         <item name="android:textColor">@color/tab_text</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawablePadding">7dp</item>
         <item name="android:drawableTint">@color/tab_text</item>
     </style>
 

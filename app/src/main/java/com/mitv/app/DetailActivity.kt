@@ -43,6 +43,7 @@ class DetailActivity : BaseActivity() {
     private lateinit var btnPlay: Button
     private lateinit var btnRestart: Button
     private lateinit var btnFav: Button
+    private lateinit var btnDownload: Button
     private lateinit var seasonsRow: LinearLayout
     private lateinit var episodesTitle: TextView
     private lateinit var episodes: RecyclerView
@@ -65,6 +66,7 @@ class DetailActivity : BaseActivity() {
         btnPlay = findViewById(R.id.d_play)
         btnRestart = findViewById(R.id.d_restart)
         btnFav = findViewById(R.id.d_fav)
+        btnDownload = findViewById(R.id.d_download)
         seasonsRow = findViewById(R.id.d_seasons)
         episodesTitle = findViewById(R.id.d_episodes_title)
         episodes = findViewById(R.id.d_episodes)
@@ -158,6 +160,7 @@ class DetailActivity : BaseActivity() {
             UserData.clearProgress(this, e.url); Launcher.play(this, e, listOf(e), 0)
         }
         bindFav(e.key)
+        btnDownload.setOnClickListener { RecordUi.download(this, e) }
         seasonsRow.visibility = View.GONE
         episodesTitle.text = "Más en ${e.group}"
         episodes.visibility = View.GONE
@@ -193,6 +196,7 @@ class DetailActivity : BaseActivity() {
             UserData.clearProgress(this, target.url); Launcher.play(this, target, s.episodes, 0)
         }
         bindFav(s.key)
+        btnDownload.setOnClickListener { RecordUi.download(this, target) }
 
         val seasons = s.seasons
         if (season !in seasons) season = Show.season(target)

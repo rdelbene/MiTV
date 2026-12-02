@@ -76,6 +76,7 @@ open class BaseActivity : AppCompatActivity() {
     }
 
     private fun checkTimers() {
+        Recordings.startDue(this)
         // Recordatorios de la guía
         for (r in Reminders.takeDue(this)) {
             val ch = Library.visibleLive(this).firstOrNull { it.key == r.channelKey }
