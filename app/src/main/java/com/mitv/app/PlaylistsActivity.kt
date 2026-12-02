@@ -26,7 +26,7 @@ class PlaylistsActivity : BaseActivity() {
 
     private lateinit var adapter: PlaylistAdapter
     private lateinit var serverInfo: TextView
-    private var server: ImportServer? = null
+    private val serverListener: () -> Unit = { refresh() }
 
     private val pickFile =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -47,6 +47,7 @@ class PlaylistsActivity : BaseActivity() {
         findViewById<Button>(R.id.btn_add_url).setOnClickListener { editDialog(null) }
         findViewById<Button>(R.id.btn_presets).setOnClickListener { presetsDialog() }
         findViewById<Button>(R.id.btn_epg).setOnClickListener { epgDialog() }
+        findViewById<Button>(R.id.btn_xtream).setOnClickListener { xtreamDialog() }
         findViewById<Button>(R.id.btn_import).setOnClickListener {
             try {
                 pickFile.launch(arrayOf("*/*"))
@@ -59,10 +60,9 @@ class PlaylistsActivity : BaseActivity() {
 
     override fun onStart() {
         super.onStart()
-        val s = ImportServer(this) { runOnUiThread { refresh() } }
-        if (s.start()) {
-            server = s
-            val addr = s.address()
+        ServerHub.addListener(serverListener)
+        if (ServerHub.start(this)) {
+            val addr = ServerHub.address()
             serverInfo.text = if (addr != null)
                 getString(R.string.server_on, addr)
             else
@@ -73,8 +73,7 @@ class PlaylistsActivity : BaseActivity() {
     }
 
     override fun onStop() {
-        server?.stop()
-        server = null
+        ServerHub.removeListener(serverListener)
         super.onStop()
     }
 
@@ -119,6 +118,39 @@ class PlaylistsActivity : BaseActivity() {
             .show()
     }
 
+    /** Servicio Xtream Codes: servidor, usuario y contraseña. */
+    private fun xtreamDialog() {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        fun field(h: String, pass: Boolean = false) = EditText(this).apply {
+            hint = h; setSingleLine()
+            if (pass) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            box.addView(this)
+        }
+        val name = field("Nombre (opcional)")
+        val server = field("Servidor, ej: http://servidor.com:8080")
+        val user = field("Usuario")
+        val pass = field("Contraseña", pass = true)
+        AlertDialog.Builder(this)
+            .setTitle("Agregar servicio Xtream Codes")
+            .setView(box)
+            .setPositiveButton("Agregar") { _, _ ->
+                var srv = server.text.toString().trim()
+                if (srv.isNotEmpty() && !srv.startsWith("http")) srv = "http://$srv"
+                val acc = Xtream.Account(srv, user.text.toString().trim(), pass.text.toString())
+                if (srv.isEmpty() || acc.user.isEmpty()) { toast("Completá servidor y usuario"); return@setPositiveButton }
+                lifecycleScope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { Xtream.check(acc) } }
+                    r.onSuccess {
+                        Sources.addUrl(this@PlaylistsActivity, name.text.toString().ifBlank { "Xtream · ${acc.host}" }, Xtream.encode(acc))
+                        refresh(); toast("Servicio agregado. Se carga al volver al inicio.")
+                    }.onFailure { toast("No se pudo conectar: ${it.message}") }
+                }
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     /** URLs de guías de programación XMLTV extra (además de las que traen las listas). */
     private fun epgDialog() {
         val input = EditText(this).apply {
@@ -153,6 +185,7 @@ class PlaylistsActivity : BaseActivity() {
         val name = view.findViewById<EditText>(R.id.input_name)
         val url = view.findViewById<EditText>(R.id.input_url)
         val urlEditable = pl == null || pl.url.startsWith("http")
+        if (pl != null && Xtream.isXtream(pl.url)) { toast("Para cambiar los datos de Xtream, borrá el servicio y agregalo de nuevo") }
         if (pl != null) {
             name.setText(pl.name)
             url.setText(if (urlEditable) pl.url else pl.displayUrl)

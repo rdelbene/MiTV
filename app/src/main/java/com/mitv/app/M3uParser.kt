@@ -80,6 +80,7 @@ object M3uParser {
             "series" -> return Kind.SERIES
         }
         if (Archive.isArchive(url)) return if (Archive.isSeries(url)) Kind.SERIES else Kind.MOVIE
+        if (url.startsWith(Xtream.SERIES)) return Kind.SERIES
         val u = url.lowercase().substringBefore('?')
         val g = group.lowercase()
         val looksEpisode = episodeRegex.containsMatchIn(name) || "serie" in g || "temporada" in g

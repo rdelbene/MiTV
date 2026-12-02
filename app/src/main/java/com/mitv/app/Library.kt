@@ -140,6 +140,38 @@ object Library {
 
     fun show(key: String): Show? = showByKey[key]
 
+    /** Reemplaza una serie (por ejemplo, cuando se bajan sus episodios de Xtream). */
+    fun replaceShow(s: Show) {
+        shows = shows.map { if (it.key == s.key) s else it }
+        showByKey = shows.associateBy { it.key }
+        val known = vod.map { it.url }.toHashSet()
+        vod = vod + s.episodes.filter { it.url !in known && !it.url.startsWith("xtream-series:") }
+    }
+
+    /**
+     * Recomendaciones según lo que mirás: películas y series de tus categorías favoritas
+     * que todavía no viste. Sin historial, las mejor puntuadas.
+     */
+    fun forYou(ctx: Context): Pair<List<MediaEntry>, List<Show>> {
+        val h = UserData.history(ctx)
+        val seen = h.map { it.third }.toHashSet() + UserData.continueWatching(ctx).map { it.key }
+        val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+        val movies = Parental.visible(ctx, this.movies)
+        val shows = this.shows.filter { !Parental.isHidden(ctx, it.category) }
+        if (h.isEmpty()) {
+            val top = movies.filter { (Meta.get(it.key)?.rating ?: 0.0) >= 7 }.shuffled(kotlin.random.Random(day)).take(20)
+            return top to shows.filter { (Meta.get(it.key)?.rating ?: 0.0) >= 7.5 }.take(12)
+        }
+        val weight = h.groupingBy { it.second }.eachCount()
+        val score = { cat: String, key: String -> (weight[cat] ?: 0) * 10 + ((Meta.get(key)?.rating ?: 5.0) * 2).toInt() }
+        val rnd = kotlin.random.Random(day)
+        val m = movies.filter { it.key !in seen && (weight[it.group] ?: 0) > 0 }
+            .shuffled(rnd).sortedByDescending { score(it.group, it.key) }.take(20)
+        val s = shows.filter { it.key !in seen && (weight[it.category] ?: 0) > 0 }
+            .shuffled(rnd).sortedByDescending { score(it.category, it.key) }.take(15)
+        return m to s
+    }
+
     /** La serie a la que pertenece un episodio. */
     fun showOf(e: MediaEntry): Show? = showByKey[Show.keyFor(Show.nameOf(e))]
 

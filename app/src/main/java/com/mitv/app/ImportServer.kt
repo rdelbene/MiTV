@@ -122,6 +122,24 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                         Sources.saveEpgUrls(ctx, JSONObject(text).optString("urls")); onChange()
                         json(c, 200, JSONObject().put("ok", true))
                     }
+                    method == "GET" && path == "/api/remote/channels" -> {
+                        val arr = JSONArray()
+                        Library.visibleLive(ctx).forEachIndexed { i, e ->
+                            arr.put(JSONObject().put("k", e.key).put("n", e.name)
+                                .put("num", ChannelPrefs.number(ctx, e.key) ?: (i + 1))
+                                .put("logo", e.logo ?: "").put("now", Epg.nowNext(e).first?.title ?: e.group)
+                                .put("fav", UserData.isFav(ctx, e.key)))
+                        }
+                        send(c, 200, "application/json", arr.toString().toByteArray())
+                    }
+                    method == "GET" && path == "/api/remote/state" ->
+                        json(c, 200, JSONObject().put("ok", true).put("now", Remote.nowPlaying()))
+                    method == "POST" && path == "/api/remote/play" -> {
+                        Remote.play(ctx, JSONObject(text).optString("k")); json(c, 200, JSONObject().put("ok", true))
+                    }
+                    method == "POST" && path == "/api/remote/cmd" -> {
+                        Remote.command(ctx, JSONObject(text).optString("c")); json(c, 200, JSONObject().put("ok", true))
+                    }
                     method == "GET" && path == "/api/backup" ->
                         send(
                             c, 200, "application/json; charset=utf-8", Backup.export(ctx).toByteArray(),
@@ -135,6 +153,16 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                         json(c, 200, JSONObject().put("ok", true).put("key", Meta.tmdbKey(ctx)))
                     method == "POST" && path == "/api/tmdb" -> {
                         Meta.setTmdbKey(ctx, JSONObject(text).optString("key")); Meta.enrich(ctx); onChange()
+                        json(c, 200, JSONObject().put("ok", true))
+                    }
+                    method == "POST" && path == "/api/add-xtream" -> {
+                        val o = JSONObject(text)
+                        var srv = o.optString("server").trim()
+                        if (srv.isNotEmpty() && !srv.startsWith("http")) srv = "http://$srv"
+                        val acc = Xtream.Account(srv, o.optString("user").trim(), o.optString("pass"))
+                        Xtream.check(acc)   // si falla, devuelve el error
+                        Sources.addUrl(ctx, o.optString("name").ifBlank { "Xtream · ${acc.host}" }, Xtream.encode(acc))
+                        onChange()
                         json(c, 200, JSONObject().put("ok", true))
                     }
                     method == "POST" && path == "/api/toggle" -> {
@@ -210,13 +238,30 @@ button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16p
 .pl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #2a3140}
 .pl small{color:#9aa3b2;word-break:break-all}.off{opacity:.5}.del{background:#c0392b}.tg{background:#2a3140}
 .btns{white-space:nowrap}#msg{color:#7ee787;min-height:1em}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}.pad{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+.ch{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #2a3140;cursor:pointer}
+.ch img{width:52px;height:32px;object-fit:contain;background:#222a3a;border-radius:6px}.ch b{display:block}.ch small{color:#9aa3b2}
+.num{color:#5e6878;width:28px;text-align:right}
 </style></head><body>
-<h1>MiTV · Mis listas</h1>
+<h1>MiTV</h1>
+<div class="tabs"><button id="t1" onclick="tab(1)">Control remoto</button><button id="t2" class="tg" onclick="tab(2)">Listas y ajustes</button></div>
 <p id="msg"></p>
+<div id="ctl">
+<section><h3>En la tele</h3><p id="now" style="color:#cfd6e2;margin:0 0 10px">…</p>
+<div class="pad"><button onclick="cmd('down')">◀ Canal −</button><button onclick="cmd('pause')">Pausa</button><button onclick="cmd('up')">Canal + ▶</button><button class="tg" onclick="cmd('prev')">Anterior</button></div></section>
+<section><h3>Canales</h3><input id="q" placeholder="Buscar canal…" oninput="render()"><label style="color:#9aa3b2"><input type="checkbox" id="onlyfav" onchange="render()" style="width:auto"> Sólo favoritos</label><div id="chs">Cargando…</div></section>
+</div>
+<div id="cfg" style="display:none">
 <section><h3>Agregar por URL</h3>
 <input id="n1" placeholder="Nombre (ej: Canales Argentina)">
 <input id="u1" placeholder="https://.../lista.m3u" inputmode="url" autocapitalize="off">
 <button onclick="addUrl()">Agregar</button></section>
+<section><h3>Servicio Xtream Codes</h3>
+<input id="xn" placeholder="Nombre (opcional)">
+<input id="xs" placeholder="Servidor, ej: http://servidor.com:8080" autocapitalize="off" inputmode="url">
+<input id="xu" placeholder="Usuario" autocapitalize="off">
+<input id="xp" placeholder="Contraseña" type="password">
+<button onclick="addXtream()">Agregar servicio</button></section>
 <section><h3>Subir archivo .m3u desde el celular</h3>
 <input id="n2" placeholder="Nombre (opcional)">
 <input id="f2" type="file">
@@ -236,6 +281,7 @@ button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:12px 16p
 <p style="color:#9aa3b2;margin:12px 0 0">Restaurar desde un archivo:</p>
 <input id="rb" type="file">
 <button onclick="restore()">Restaurar copia</button></section>
+</div>
 <script>
 function $$(id){return document.getElementById(id)}
 function msg(t){$$('msg').textContent=t}
@@ -251,6 +297,15 @@ function saveEpg(){post('/api/epg',{urls:$$('epg').value}).then(function(){msg('
 function loadTmdb(){fetch('/api/tmdb').then(function(r){return r.json()}).then(function(j){$$('tmdb').value=j.key||''})}
 function saveTmdb(){post('/api/tmdb',{key:$$('tmdb').value}).then(function(){msg('Clave guardada ✔ Buscando pósters…')}).catch(function(e){msg(e.message)})}
 function restore(){var f=$$('rb').files[0];if(!f){msg('Elegí el archivo de la copia');return}if(!confirm('Esto reemplaza tus listas, favoritos y ajustes actuales. ¿Seguir?'))return;var r=new FileReader();r.onload=function(){post('/api/restore',{data:r.result}).then(function(j){msg(j.msg);load();loadEpg();loadTmdb()}).catch(function(e){msg(e.message)})};r.readAsText(f)}
+function addXtream(){msg('Conectando…');post('/api/add-xtream',{name:$$('xn').value,server:$$('xs').value,user:$$('xu').value,pass:$$('xp').value}).then(function(){msg('Servicio agregado ✔');$$('xp').value='';load()}).catch(function(e){msg(e.message)})}
+var CH=[];
+function tab(n){$$('ctl').style.display=n==1?'':'none';$$('cfg').style.display=n==2?'':'none';$$('t1').className=n==1?'':'tg';$$('t2').className=n==2?'':'tg'}
+function cmd(c){post('/api/remote/cmd',{c:c}).then(state)}
+function play(k){post('/api/remote/play',{k:k}).then(function(){setTimeout(state,800)})}
+function state(){fetch('/api/remote/state').then(function(r){return r.json()}).then(function(j){$$('now').textContent=j.now})}
+function chans(){fetch('/api/remote/channels').then(function(r){return r.json()}).then(function(a){CH=a;render()})}
+function render(){var q=$$('q').value.toLowerCase(),f=$$('onlyfav').checked,h='';CH.forEach(function(c){if(f&&!c.fav)return;if(q&&c.n.toLowerCase().indexOf(q)<0)return;h+='<div class="ch" onclick="play(\''+c.k.replace(/'/g,"\\'")+'\')"><span class="num">'+c.num+'</span>'+(c.logo?'<img src="'+esc(c.logo)+'">':'')+'<div><b>'+(c.fav?'★ ':'')+esc(c.n)+'</b><small>'+esc(c.now)+'</small></div></div>'});$$('chs').innerHTML=h||'Sin canales.'}
+chans();state();setInterval(state,4000);
 load();loadEpg();loadTmdb();
 </script></body></html>
 """.trimIndent()

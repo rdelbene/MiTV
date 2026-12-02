@@ -150,7 +150,8 @@ class HomeActivity : BaseActivity() {
         // (no en la que quede más cerca), así no se cambia de sección sin querer.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
             if (new != null && new in tabs && old != null && old !in tabs &&
-                old.id != R.id.btn_search && old.id != R.id.btn_voice && old.id != R.id.task_indicator
+                old.id != R.id.btn_search && old.id != R.id.btn_voice && old.id != R.id.task_indicator &&
+                old.id != R.id.profile_badge
             ) {
                 val cur = tabs.getOrNull(currentTab)
                 if (cur != null && new !== cur) {
@@ -162,6 +163,19 @@ class HomeActivity : BaseActivity() {
             }
         }
         findViewById<View>(R.id.btn_voice).setOnClickListener { voice.listen() }
+        findViewById<TextView>(R.id.profile_badge).apply {
+            val p = Profiles.active(this@HomeActivity)
+            text = p.name.take(1).uppercase()
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(p.color); setStroke(5, 0xFFFFFFFF.toInt())
+                })
+                addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(p.color)
+                })
+            }
+            setOnClickListener { startActivity(android.content.Intent(this@HomeActivity, ProfilesActivity::class.java)) }
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -173,6 +187,7 @@ class HomeActivity : BaseActivity() {
             }
         })
 
+        ServerHub.start(this)   // página del celular: listas, ajustes y control remoto
         Epg.addListener(epgListener)
         Meta.addListener(statusListener)
         Health.addListener(statusListener)
@@ -329,6 +344,7 @@ class HomeActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
+        if (isFinishing) ServerHub.stop()
         Epg.removeListener(epgListener)
         Meta.removeListener(statusListener)
         Health.removeListener(statusListener)

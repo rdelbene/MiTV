@@ -61,7 +61,14 @@
             android:id="@+id/btn_epg"
             style="@style/TvButton"
             android:layout_width="wrap_content"
+            android:layout_marginEnd="12dp"
             android:text="@string/epg_button" />
+
+        <Button
+            android:id="@+id/btn_xtream"
+            style="@style/TvButton"
+            android:layout_width="wrap_content"
+            android:text="@string/add_xtream" />
     </LinearLayout>
     </HorizontalScrollView>
 

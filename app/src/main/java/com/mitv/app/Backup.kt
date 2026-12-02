@@ -11,14 +11,19 @@ import java.io.File
  * Se exporta como un archivo .json y se restaura en cualquier equipo con MiTV.
  */
 object Backup {
-    private val PREFS = listOf("mitv", "mitv_user", "mitv_parental", "mitv_meta", "mitv_alts", "mitv_health")
+    /** Todos los archivos de datos de MiTV (incluye los de cada perfil). */
+    private fun prefsFiles(ctx: Context): List<String> =
+        java.io.File(ctx.applicationInfo.dataDir, "shared_prefs").list().orEmpty()
+            .filter { it.startsWith("mitv") && it.endsWith(".xml") }
+            .map { it.removeSuffix(".xml") }
+            .filter { it != "mitv_watchnext" }
     /** Datos que se recalculan solos y no hace falta copiar. */
     private val SKIP = mapOf("mitv_health" to setOf("status", "last_run"))
 
     fun export(ctx: Context): String {
         val app = ctx.applicationContext
         val prefs = JSONObject()
-        for (name in PREFS) {
+        for (name in prefsFiles(app)) {
             val o = JSONObject()
             for ((k, v) in app.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
                 if (SKIP[name]?.contains(k) == true) continue
@@ -54,7 +59,7 @@ object Backup {
         if (root.optString("app") != "MiTV") error("El archivo no es una copia de MiTV")
         val prefs = root.getJSONObject("prefs")
         for (name in prefs.keys()) {
-            if (name !in PREFS) continue
+            if (!name.startsWith("mitv") || name == "mitv_watchnext") continue
             val o = prefs.getJSONObject(name)
             val ed = app.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
             if (name != "mitv_health") ed.clear()
@@ -80,6 +85,7 @@ object Backup {
         }
         UserData.resetCache()
         Parental.resetCache()
+        ChannelPrefs.resetCache()
         val lists = Sources.getPlaylists(app).size
         val favs = app.getSharedPreferences("mitv_user", Context.MODE_PRIVATE).getStringSet("favorites", emptySet())?.size ?: 0
         return "Copia restaurada: $lists listas y $favs favoritos."

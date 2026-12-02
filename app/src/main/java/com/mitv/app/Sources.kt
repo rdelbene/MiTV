@@ -24,6 +24,7 @@ data class Playlist(
         isLocal -> "Archivo importado"
         url.startsWith("asset:") -> "Incluida en la app"
         url == Archive.URL -> "Internet Archive · dominio público"
+        Xtream.isXtream(url) -> Xtream.describe(url)
         else -> url
     }
 }
@@ -187,6 +188,7 @@ object Sources {
             ctx.assets.open(pl.url.removePrefix("asset:")).bufferedReader().use { it.readText() }
         pl.isLocal -> localFile(ctx, pl.url.removePrefix("file:")).readText()
         pl.url == Archive.URL -> Archive.buildM3u(ctx)
+        Xtream.isXtream(pl.url) -> Xtream.buildM3u(ctx, pl.url)
         else -> {
             val req = Request.Builder().url(pl.url)
                 .header("User-Agent", "MiTV/${BuildConfig.VERSION_NAME} (Android TV)")

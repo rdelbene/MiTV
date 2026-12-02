@@ -49,6 +49,10 @@
         </activity>
 
         <activity
+            android:name=".ProfilesActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".DetailActivity"
             android:exported="false" />
 

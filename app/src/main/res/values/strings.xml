@@ -72,4 +72,8 @@
     <string name="lv_pip">Dos canales a la vez</string>
     <string name="lv_swap">Intercambiar canales</string>
     <string name="lv_opts">Opciones</string>
+    <string name="who_watching">¿Quién está mirando?</string>
+    <string name="who_watching_hint">Mantené apretado un perfil para cambiarle el nombre o borrarlo</string>
+    <string name="profile">Perfil</string>
+    <string name="add_xtream">Agregar Xtream Codes</string>
 </resources>

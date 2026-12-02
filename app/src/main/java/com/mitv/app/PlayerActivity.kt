@@ -41,7 +41,7 @@ import coil.load
  *            ◀ / ▶              → info del canal y qué están dando
  *  Pelis/series: controles normales; CH+ / CH- → episodio siguiente / anterior.
  */
-class PlayerActivity : BaseActivity() {
+class PlayerActivity : BaseActivity(), Remote.Target {
 
     companion object {
         const val EXTRA_START = "start"
@@ -218,7 +218,7 @@ class PlayerActivity : BaseActivity() {
     private fun startMedia(e: MediaEntry, url: String, startPos: Long) {
         val p = player ?: return
         val builder = itemBuilder(e, url)
-        if (e.isLive) UserData.addRecentChannel(this, e)
+        if (e.isLive) UserData.addRecentChannel(this, e) else UserData.addHistory(this, e)
         playerView.useController = !e.isLive
         if (e.isLive) playerView.hideController()
         p.setMediaItem(builder.build(), startPos)
@@ -392,6 +392,23 @@ class PlayerActivity : BaseActivity() {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onLongPress(e: MotionEvent) { showOptions() }
         })
+    }
+
+    // ---------- Control remoto desde el celular ----------
+
+    override fun onResume() { super.onResume(); Remote.target = this }
+    override fun onPause() { if (Remote.target === this) Remote.target = null; super.onPause() }
+
+    override fun remoteZap(delta: Int) { if (current?.isLive == true) zap(delta) else if (delta > 0) switchTo(PlayerQueue.index + 1) else switchTo(PlayerQueue.index - 1) }
+    override fun remoteTogglePause() { player?.let { it.playWhenReady = !it.playWhenReady }; if (current?.isLive == true && liveControls.visibility == View.VISIBLE) updateControls() }
+    override fun remotePrevious() = previousChannel()
+    override fun remotePlay(e: MediaEntry, queue: List<MediaEntry>) = playEntry(e, queue)
+    override fun remoteNow(): String {
+        val e = current ?: return "Nada en reproducción"
+        val now = if (e.isLive) Epg.nowNext(e).first?.title else null
+        val num = ChannelPrefs.number(this, e.key) ?: (PlayerQueue.index + 1)
+        return (if (e.isLive) "$num · " else "") + e.title + (now?.let { "  —  $it" } ?: "") +
+            if (player?.playWhenReady == false) "  (en pausa)" else ""
     }
 
     // ---------- Canal anterior y números ----------

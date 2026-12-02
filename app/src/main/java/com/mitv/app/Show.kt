@@ -20,6 +20,7 @@ data class Show(
 
         /** "Breaking Bad S01E02" → "Breaking Bad"; "Dragnet - The Big Lie" → "Dragnet"; si no, el grupo. */
         fun nameOf(e: MediaEntry): String {
+            if (e.url.startsWith(Xtream.SERIES)) return e.name
             val m = sxe.find(e.name)
             if (m != null && m.range.first > 1) {
                 val before = e.name.substring(0, m.range.first).trim(' ', '-', '·', '|', ':', '.')

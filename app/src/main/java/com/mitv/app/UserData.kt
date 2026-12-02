@@ -53,6 +53,25 @@ object UserData {
     fun favorites(ctx: Context, entries: List<MediaEntry>): List<MediaEntry> =
         ChannelPrefs.sortFavorites(ctx, entries.filter { isFav(ctx, it.key) })
 
+    // ---------- Historial (para "Para vos") ----------
+
+    /** Guarda qué categorías mirás (películas y series). */
+    @Synchronized
+    fun addHistory(ctx: Context, e: MediaEntry) {
+        if (e.isLive) return
+        val p = prefs(ctx)
+        val list = (p.getString("history", "") ?: "").lines().filter { it.isNotBlank() }.toMutableList()
+        val cat = (if (e.kind == Kind.SERIES) Library.showOf(e)?.category else null) ?: e.group
+        list.add(0, e.kind.name + "|" + cat + "|" + (Library.showOf(e)?.key ?: e.key))
+        p.edit().putString("history", list.take(120).joinToString("\n")).apply()
+    }
+
+    /** (tipo, categoría, clave) de lo último que miraste. */
+    fun history(ctx: Context): List<Triple<String, String, String>> =
+        (prefs(ctx).getString("history", "") ?: "").lines().mapNotNull { l ->
+            l.split("|").takeIf { it.size == 3 }?.let { Triple(it[0], it[1], it[2]) }
+        }
+
     // ---------- Canales recientes ----------
 
     @Synchronized

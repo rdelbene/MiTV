@@ -89,6 +89,10 @@ class HomePage(act: HomeActivity) : Page(act) {
 
         if (cont.isNotEmpty()) rows += Row.Shelf("Seguir viendo", cont.take(20).map { f.continueTile(it) }, R.drawable.ic_continue)
 
+        val (fyMovies, fyShows) = Library.forYou(ctx)
+        val fy = fyMovies.take(10).map { f.movie(it) } + fyShows.take(8).map { f.show(it) }
+        if (fy.isNotEmpty()) rows += Row.Shelf("Para vos", fy.shuffled(Random(day + 7)), R.drawable.ic_heart)
+
         val recent = UserData.recentChannels(ctx).filter { !Parental.isHidden(ctx, it.group) }
         if (recent.isNotEmpty()) rows += Row.Shelf("Canales recientes", recent.map { f.channel(it, recent) }, R.drawable.ic_history)
 
@@ -569,6 +573,8 @@ class ProfilePage(act: HomeActivity) : Page(act) {
 
     private fun updateInfo() {
         val rows = mutableListOf<Pair<String, String>>()
+        rows += "Perfil" to Profiles.active(act).name
+        rows += "Desde el celular" to (ServerHub.address() ?: "conectá el equipo a la WiFi")
         rows += "Versión" to BuildConfig.VERSION_NAME
         rows += "Canales" to Library.live.size.toString()
         rows += "Películas" to Library.movies.size.toString()

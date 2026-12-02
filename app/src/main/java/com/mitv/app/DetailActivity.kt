@@ -86,6 +86,7 @@ class DetailActivity : BaseActivity() {
             }
             bind()
             btnPlay.requestFocus()
+            loadXtreamEpisodes()
         }
     }
 
@@ -212,7 +213,26 @@ class DetailActivity : BaseActivity() {
         episodeAdapter.submit(s.episodesOf(season), s.name, s.episodes)
     }
 
+    private fun loadXtreamEpisodes() {
+        val s = show ?: return
+        val ph = s.episodes.singleOrNull()?.takeIf { it.url.startsWith(Xtream.SERIES) } ?: return
+        episodesTitle.text = "Cargando episodios…"
+        btnPlay.isEnabled = false
+        lifecycleScope.launch {
+            val eps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Xtream.episodes(ph) } }
+            btnPlay.isEnabled = true
+            eps.onSuccess { list ->
+                if (list.isEmpty()) { episodesTitle.text = "Esta serie no tiene episodios disponibles"; return@onSuccess }
+                val full = s.copy(episodes = list.sortedWith(compareBy({ Show.season(it) }, { Show.episode(it) ?: 0 })))
+                Library.replaceShow(full)
+                show = full
+                bind()
+            }.onFailure { episodesTitle.text = "No se pudieron cargar los episodios: ${it.message}" }
+        }
+    }
+
     private fun playEpisode(e: MediaEntry, queue: List<MediaEntry>) {
+        if (e.url.startsWith(Xtream.SERIES)) { toast("Esperá a que carguen los episodios"); return }
         Launcher.play(this, e, queue, UserData.getProgress(this, e.url)?.pos ?: 0)
     }
 
@@ -228,6 +248,8 @@ class DetailActivity : BaseActivity() {
         btnFav.setOnClickListener { UserData.toggleFav(this, key); label() }
     }
 }
+
+private fun DetailActivity.toast(m: String) = android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show()
 
 class EpisodeAdapter(
     private val onClick: (MediaEntry, List<MediaEntry>) -> Unit,

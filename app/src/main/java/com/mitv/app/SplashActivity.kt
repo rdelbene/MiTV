@@ -23,7 +23,8 @@ class SplashActivity : BaseActivity() {
             // Si alguna lista tarda mucho, entramos igual y sigue cargando adentro
             withTimeoutOrNull(12_000) { Library.load(this@SplashActivity) }
             delay(300)
-            startActivity(Intent(this@SplashActivity, HomeActivity::class.java))
+            val next = if (Profiles.all(this@SplashActivity).size > 1) ProfilesActivity::class.java else HomeActivity::class.java
+            startActivity(Intent(this@SplashActivity, next))
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
             finish()
         }
