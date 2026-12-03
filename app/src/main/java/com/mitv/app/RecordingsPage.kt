@@ -86,7 +86,7 @@ class RecordingsPage(act: HomeActivity) : Page(act) {
     private fun options(r: Recording) {
         val opts = mutableListOf<Pair<String, () -> Unit>>()
         if (r.playable && !r.isScheduled) opts += "Ver" to { open(r) }
-        if (r.isActive) opts += "Detener la grabación" to { RecordService.stop(act, r.id) }
+        if (r.isActive) opts += RecordUi.controlOptions(act, r)
         if (r.playable && !r.isActive && !r.isScheduled) {
             opts += "Editar (cortar)" to { EditorActivity.open(act, r.id) }
             opts += "Compartir" to { RecordShare.share(act, r) }
@@ -144,7 +144,7 @@ class RecAdapter(
         h.info.text = describe(r)
         h.logo.load(r.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }
         val (label, color) = when (r.state) {
-            "recording" -> "● Grabando" to 0xFFFF4757.toInt()
+            "recording" -> if (r.paused) "❚❚ En pausa" to 0xFFFFC24D.toInt() else "● Grabando" to 0xFFFF4757.toInt()
             "scheduled" -> "Programada" to 0xFF4C8DFF.toInt()
             "done" -> "Lista" to 0xFF3DDC97.toInt()
             "stopped" -> "Detenida" to 0xFFFFC24D.toInt()

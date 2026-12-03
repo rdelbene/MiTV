@@ -60,6 +60,14 @@ class HomeActivity : BaseActivity() {
         }
     }
     private val epgListener: () -> Unit = { pages.forEach { it?.onEpgChanged() } }
+    private var recSig = ""
+    private val recListener: () -> Unit = {
+        val sig = Recordings.cached(this).filter { it.isActive }.joinToString { it.id + it.paused }
+        if (sig != recSig) {
+            recSig = sig
+            pages.forEach { if (it is LivePage || it is HomePage) it.refresh(false) }
+        }
+    }
     private val voice = Voice(this) { Voice.handle(this, it) }
 
     /** Importar copia de seguridad desde un archivo (celular). */
@@ -243,6 +251,8 @@ class HomeActivity : BaseActivity() {
         // Volviendo del reproductor/ficha: no cambiar de pestaña por el foco que restaura el sistema
         tabGuardUntil = System.currentTimeMillis() + 1200
         handler.post(tickClock)
+        recSig = Recordings.cached(this).filter { it.isActive }.joinToString { it.id + it.paused }
+        Recordings.addListener(recListener)
         handler.removeCallbacks(idleCheck)
         handler.postDelayed(idleCheck, 15_000)
         handler.removeCallbacks(autoCheck)
@@ -380,6 +390,7 @@ class HomeActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        Recordings.removeListener(recListener)
         handler.removeCallbacks(tickClock)
         handler.removeCallbacks(idleCheck)
         handler.removeCallbacks(autoCheck)

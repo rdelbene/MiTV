@@ -24,6 +24,7 @@ class Recorder(
     private val endAt: Long,                 // 0 = hasta completar (a pedido) o detener
     private val out: File,
     private val shouldStop: () -> Boolean,
+    private val isPaused: () -> Boolean = { false },
     private val spaceLeft: () -> Long,       // bytes que todavía se pueden usar
     private val onProgress: (Long) -> Unit,  // bytes escritos
 ) {
@@ -141,6 +142,7 @@ class Recorder(
                             val s = seq++
                             if (s <= lastSeq) continue
                             if (shouldStop() || timeUp()) break
+                            if (isPaused()) { lastSeq = s; continue }   // en pausa: se saltea
                             var data = try { bytes(resolve(mediaUrl, l)) } catch (e: Exception) { lastSeq = s; continue }
                             if (keyMethod == "AES-128" && keyUri != null) data = decrypt(data, keyUri!!, keyIv, s)
                             write(fos, data)
@@ -188,7 +190,7 @@ class Recorder(
                         if (shouldStop() || timeUp()) break
                         val n = ins.read(buf)
                         if (n < 0) break
-                        write(fos, buf.copyOf(n))
+                        if (!isPaused()) write(fos, buf.copyOf(n))
                     }
                 }
             }

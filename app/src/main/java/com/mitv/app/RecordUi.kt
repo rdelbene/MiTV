@@ -23,6 +23,32 @@ object RecordUi {
     private fun toast(a: AppCompatActivity, m: String) = Toast.makeText(a, m, Toast.LENGTH_LONG).show()
 
     /** Grabar un canal ahora: elegir hasta cuándo y la calidad. */
+    /** Pausar / continuar / detener la grabación en curso. */
+    fun controlOptions(act: AppCompatActivity, r: Recording, onDone: () -> Unit = {}): List<Pair<String, () -> Unit>> = listOf(
+        (if (r.paused) "Continuar la grabación" else "Pausar la grabación") to {
+            RecordService.pause(act, r.id, !r.paused)
+            android.widget.Toast.makeText(act, if (r.paused) "Grabación continuada" else "Grabación en pausa (no se guarda nada hasta que la continúes)", android.widget.Toast.LENGTH_SHORT).show()
+            onDone()
+        },
+        "Detener la grabación" to {
+            RecordService.stop(act, r.id)
+            android.widget.Toast.makeText(act, "Grabación detenida. Está en Grabaciones.", android.widget.Toast.LENGTH_SHORT).show()
+            onDone()
+        },
+    )
+
+    /** Botón de grabar del canal: si ya se está grabando, ofrece pausar/continuar/detener. */
+    fun recordButton(act: AppCompatActivity, e: MediaEntry, onDone: () -> Unit = {}) {
+        val r = Recordings.activeFor(act, e) ?: return recordLive(act, e)
+        val opts = controlOptions(act, r, onDone)
+        val elapsed = Text.time(System.currentTimeMillis() - r.start)
+        AlertDialog.Builder(act)
+            .setCustomTitle(menuTitle(act, if (r.paused) "Grabación en pausa" else "Grabando ${e.name}",
+                "$elapsed  ·  ${Recordings.gb(r.bytes)}" + if (r.end > 0) "  ·  hasta ${hhmm(r.end)}" else ""))
+            .setItems(opts.map { it.first }.toTypedArray()) { _, w -> opts[w].second() }
+            .show()
+    }
+
     fun recordLive(act: AppCompatActivity, e: MediaEntry) {
         val now = Epg.nowNext(e).first
         val nowMs = System.currentTimeMillis()

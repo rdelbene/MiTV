@@ -342,6 +342,7 @@ class LiveChannelAdapter(
         val now: TextView = v.findViewById(R.id.lc_now)
         val bar: ProgressBar = v.findViewById(R.id.lc_progress)
         val fav: ImageView = v.findViewById(R.id.lc_fav)
+        val rec: TextView = v.findViewById(R.id.lc_rec)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
@@ -354,6 +355,9 @@ class LiveChannelAdapter(
         h.num.text = (ChannelPrefs.number(h.itemView.context, e.key) ?: (position + 1)).toString()
         h.name.text = e.name
         h.fav.visibility = if (isFav(e)) View.VISIBLE else View.GONE
+        val rec = Recordings.activeFor(h.itemView.context, e)
+        h.rec.visibility = if (rec != null) View.VISIBLE else View.GONE
+        h.rec.text = if (rec?.paused == true) "❚❚ REC" else "● REC"
         h.itemView.alpha = if (Health.isDead(e)) 0.45f else 1f
         h.itemView.isActivated = isSelected(position)
         h.logo.load(e.logo) { placeholder(R.drawable.card_placeholder); error(R.drawable.card_placeholder) }

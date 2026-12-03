@@ -27,10 +27,23 @@ class RecordService : Service() {
     companion object {
         const val ACTION_START = "com.mitv.app.REC_START"
         const val ACTION_STOP = "com.mitv.app.REC_STOP"
+        const val ACTION_PAUSE = "com.mitv.app.REC_PAUSE"
+        const val ACTION_RESUME = "com.mitv.app.REC_RESUME"
         private const val CHANNEL = "recordings"
         private const val NOTIF_ID = 4242
         private const val MAX_PARALLEL = 2
         private val stopFlags = ConcurrentHashMap<String, Boolean>()
+        private val pauseFlags = ConcurrentHashMap<String, Boolean>()
+
+        fun isPaused(id: String) = pauseFlags[id] == true
+
+        /** Pausar (on = true) o continuar una grabación en curso. */
+        fun pause(ctx: Context, id: String, on: Boolean) {
+            if (!stopFlags.containsKey(id)) return
+            pauseFlags[id] = on
+            Recordings.update(ctx, id) { it.copy(paused = on) }
+            ctx.startService(Intent(ctx, RecordService::class.java).setAction(if (on) ACTION_PAUSE else ACTION_RESUME).putExtra("id", id))
+        }
 
         fun isRunning(id: String) = stopFlags.containsKey(id)
         val runningCount get() = stopFlags.size
@@ -58,6 +71,11 @@ class RecordService : Service() {
         when (intent?.action) {
             ACTION_START -> if (id != null) begin(id)
             ACTION_STOP -> if (id != null) stopFlags[id] = true
+            ACTION_PAUSE, ACTION_RESUME -> if (id != null && stopFlags.containsKey(id)) {
+                val on = intent.action == ACTION_PAUSE
+                if (pauseFlags[id] != on) { pauseFlags[id] = on; Recordings.update(this, id) { it.copy(paused = on) } }
+                (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, notification())
+            }
         }
         if (stopFlags.isEmpty()) finishIfIdle()
         return START_NOT_STICKY
@@ -69,14 +87,23 @@ class RecordService : Service() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Grabaciones", NotificationManager.IMPORTANCE_LOW))
         }
         val open = PendingIntent.getActivity(this, 1, Intent(this, SplashActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val titles = Recordings.all(this).filter { it.isActive }.joinToString(", ") { it.title }
-        return NotificationCompat.Builder(this, CHANNEL)
+        val active = Recordings.all(this).filter { it.isActive }
+        val titles = active.joinToString(", ") { it.title + if (isPaused(it.id)) " (en pausa)" else "" }
+        val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_record)
-            .setContentTitle(if (stopFlags.size > 1) "Grabando ${stopFlags.size} programas" else "Grabando")
+            .setContentTitle(if (stopFlags.size > 1) "Grabando ${stopFlags.size} programas" else if (active.firstOrNull()?.let { isPaused(it.id) } == true) "Grabación en pausa" else "Grabando")
             .setContentText(titles.ifEmpty { "MiTV" })
             .setOngoing(true)
             .setContentIntent(open)
-            .build()
+        // Con una sola grabación: botones para pausar/continuar y detener desde el aviso
+        active.singleOrNull()?.let { r ->
+            fun pi(action: String, code: Int) = PendingIntent.getService(this, code,
+                Intent(this, RecordService::class.java).setAction(action).putExtra("id", r.id),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            if (isPaused(r.id)) b.addAction(0, "Continuar", pi(ACTION_RESUME, 11)) else b.addAction(0, "Pausar", pi(ACTION_PAUSE, 12))
+            b.addAction(0, "Detener", pi(ACTION_STOP, 13))
+        }
+        return b.build()
     }
 
     private fun goForeground() {
@@ -109,6 +136,7 @@ class RecordService : Service() {
             return
         }
         stopFlags[id] = false
+        pauseFlags[id] = false
         locks(true)
         Recordings.update(this, id) { it.copy(state = "recording", start = minOf(it.start, System.currentTimeMillis()).takeIf { s -> s > 0 } ?: System.currentTimeMillis()) }
         goForeground()
@@ -126,6 +154,7 @@ class RecordService : Service() {
                     endAt = rec.end,
                     out = File(rec.file),
                     shouldStop = { stopFlags[id] == true },
+                    isPaused = { pauseFlags[id] == true },
                     spaceLeft = { Recordings.availableForRecording(app) },
                     onProgress = { b ->
                         val now = System.currentTimeMillis()
@@ -154,9 +183,10 @@ class RecordService : Service() {
                 Recordings.update(app, id) {
                     it.copy(state = if (size == 0L && state != "failed") "failed" else state,
                         error = error ?: if (size == 0L) "No se grabó nada (la señal no respondió)" else null,
-                        file = path, bytes = size, end = if (it.end == 0L || state != "done") System.currentTimeMillis() else it.end)
+                        file = path, bytes = size, paused = false, end = if (it.end == 0L || state != "done") System.currentTimeMillis() else it.end)
                 }
                 stopFlags.remove(id)
+                pauseFlags.remove(id)
                 finishIfIdle()
             }
         }

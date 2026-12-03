@@ -26,6 +26,9 @@
 
     <include layout="@layout/view_skip_intro" />
 
+    <!-- Punto rojo: este canal se está grabando -->
+    <include layout="@layout/view_rec_badge" />
+
     <!-- Lista lateral de canales -->
     <LinearLayout
         android:id="@+id/list_panel"

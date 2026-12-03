@@ -39,6 +39,7 @@ data class Recording(
     val bytes: Long = 0,
     val error: String? = null,
     val created: Long = System.currentTimeMillis(),
+    val paused: Boolean = false,
 ) {
     val isActive get() = state == "recording"
     val isScheduled get() = state == "scheduled"
@@ -79,9 +80,23 @@ object Recordings {
                 runCatching { RecQuality.valueOf(o.optString("q")) }.getOrDefault(RecQuality.HIGH),
                 o.optString("state", "done"), o.optLong("start"), o.optLong("end"), o.getString("file"),
                 o.optLong("bytes"), o.optString("error").ifBlank { null }, o.optLong("created"),
+                o.optBoolean("paused"),
             )
-        }.sortedByDescending { it.start }
+        }.sortedByDescending { it.start }.also { cache = it }
     } catch (_: Exception) { emptyList() }
+
+    @Volatile private var cache: List<Recording>? = null
+
+    /** Lista en memoria (rápida, para marcar canales en pantalla). */
+    fun cached(ctx: Context): List<Recording> = cache ?: all(ctx)
+
+    /** La grabación en curso de este canal (si hay). */
+    fun activeFor(ctx: Context, e: MediaEntry): Recording? {
+        if (!e.isLive) return null
+        return cached(ctx).firstOrNull { it.isActive && it.live && (it.sourceUrl in e.urls || it.source == e.name) }
+    }
+
+    fun isRecording(ctx: Context, e: MediaEntry) = activeFor(ctx, e) != null
 
     @Synchronized
     private fun save(ctx: Context, list: List<Recording>) {
@@ -90,9 +105,10 @@ object Recordings {
             a.put(JSONObject().put("id", r.id).put("title", r.title).put("source", r.source).put("url", r.sourceUrl)
                 .put("logo", r.logo ?: "").put("live", r.live).put("q", r.quality.name).put("state", r.state)
                 .put("start", r.start).put("end", r.end).put("file", r.file).put("bytes", r.bytes)
-                .put("error", r.error ?: "").put("created", r.created))
+                .put("error", r.error ?: "").put("created", r.created).put("paused", r.paused))
         }
         prefs(ctx).edit().putString("list", a.toString()).apply()
+        cache = list.sortedByDescending { it.start }
         notifyChanged()
     }
 

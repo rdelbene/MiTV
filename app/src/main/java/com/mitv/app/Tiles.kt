@@ -25,6 +25,8 @@ class Tile(
     val progress: Int? = null,
     val badge: String? = null,
     val style: TileStyle,
+    /** null = no es un canal; "rec" grabando; "paused" grabación en pausa. */
+    val rec: String? = null,
     val onClick: () -> Unit,
     val onLongClick: (() -> Unit)? = null,
 )
@@ -73,6 +75,7 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
         val sub: TextView? = view.findViewById(R.id.tile_sub)
         val bar: ProgressBar? = view.findViewById(R.id.tile_progress)
         val badge: TextView? = view.findViewById(R.id.tile_badge)
+        val rec: TextView? = view.findViewById(R.id.tile_rec)
 
         init {
             // Esquinas redondeadas en pósters y logos
@@ -120,6 +123,10 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
             it.progress = t.progress ?: 0
         }
         holder.badge?.visibility = if (t.badge.isNullOrBlank()) View.GONE else View.VISIBLE
+        holder.rec?.let {
+            it.visibility = if (t.rec == null) View.GONE else View.VISIBLE
+            it.text = if (t.rec == "paused") "❚❚ REC" else "● REC"
+        }
         holder.image?.load(t.image) {
             crossfade(true)
             placeholder(R.drawable.card_placeholder)
@@ -289,6 +296,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
             progress = now?.progress(),
             badge = if (UserData.isFav(act, e.key)) "fav" else null,
             style = TileStyle.LANDSCAPE,
+            rec = Recordings.activeFor(act, e)?.let { if (it.paused) "paused" else "rec" },
             onClick = { Launcher.play(act, e, queue, 0) },
             onLongClick = { ChannelMenu.show(act, e, onChanged) },
         )

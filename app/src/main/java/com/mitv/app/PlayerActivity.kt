@@ -85,6 +85,16 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     private var pickingPip = false
     private val leveler = Leveler()
     private lateinit var skipIntro: View
+    private lateinit var recBadge: TextView
+    private lateinit var lvRec: android.widget.Button
+    private var recBlink: android.animation.ObjectAnimator? = null
+    private var recSig = ""
+    private val recListener: () -> Unit = {
+        updateRecBadge()
+        // La lista lateral sólo se redibuja si empieza, se pausa o termina una grabación
+        val sig = Recordings.cached(this).filter { it.isActive }.joinToString { it.id + it.paused }
+        if (sig != recSig) { recSig = sig; listAdapter.notifyDataSetChanged() }
+    }
     private var introShownFor = -1
     private val hideControls = Runnable { liveControls.visibility = View.GONE; playerView.requestFocus() }
     private val tick = object : Runnable {
@@ -131,7 +141,9 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         findViewById<View>(R.id.lv_swap).setOnClickListener { swapPip(); poke() }
         findViewById<View>(R.id.lv_opts).setOnClickListener { showOptions() }
         findViewById<View>(R.id.lv_mosaic).setOnClickListener { chooseMosaic() }
-        findViewById<View>(R.id.lv_rec).setOnClickListener { current?.let { RecordUi.recordLive(this, it) } }
+        findViewById<View>(R.id.lv_rec).setOnClickListener { current?.let { RecordUi.recordButton(this, it) { updateRecBadge() } } }
+        recBadge = findViewById(R.id.rec_badge)
+        lvRec = findViewById(R.id.lv_rec)
 
         numEntry = findViewById(R.id.num_entry)
         skipIntro = findViewById(R.id.skip_intro)
@@ -180,6 +192,8 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         if (android.os.Build.VERSION.SDK_INT >= 31 && !isTv()) pipParams()?.let { setPictureInPictureParams(it) }
         p.addListener(listener)
         handler.post(tick)
+        Recordings.addListener(recListener)
+        updateRecBadge()
         playerView.player = p
         player = p
         val start = if (firstStart) intent.getLongExtra(EXTRA_START, 0L) else resumePos()
@@ -188,6 +202,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     }
 
     override fun onStop() {
+        Recordings.removeListener(recListener)
         stopPip()
         saveProgress()
         leveler.release()
@@ -212,6 +227,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         if (player == null) return
         val raw = e.urls[urlIndex.coerceIn(0, e.urls.size - 1)]
         val token = ++prepareToken
+        updateRecBadge()
         if (!Archive.isArchive(raw)) {
             startMedia(e, raw, startPos); return
         }
@@ -652,7 +668,9 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             Look.setPip(this, !Look.pip(this))
         }
         current?.let { e ->
-            if (e.isLive) opts += "Grabar este canal" to { RecordUi.recordLive(this, e) }
+            val rec = Recordings.activeFor(this, e)
+            if (rec != null) opts += RecordUi.controlOptions(this, rec) { updateRecBadge() }
+            else if (e.isLive) opts += "Grabar este canal" to { RecordUi.recordLive(this, e) }
             else if (!e.url.startsWith("file:")) opts += "Descargar para ver sin conexión" to { RecordUi.download(this, e) }
         }
         if (current?.isLive == true) opts += "Mosaico de 4 canales" to { chooseMosaic() }
@@ -778,12 +796,48 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         lvStatus.setTextColor(getColor(if (behind != C.TIME_UNSET && behind > 15_000 || !playing) R.color.gold else R.color.live_red))
     }
 
+    // ---------- Indicador de grabación ----------
+
+    /** "● REC 12:34" titilando mientras se graba este canal; "❚❚ REC en pausa" si está pausada. */
+    private fun updateRecBadge() {
+        if (!::recBadge.isInitialized) return
+        val e = current
+        val r = e?.let { Recordings.activeFor(this, it) }
+        if (r == null) {
+            recBadge.visibility = View.GONE
+            recBlink?.cancel(); recBlink = null; recBadge.alpha = 1f
+            lvRec.contentDescription = getString(R.string.lv_rec)
+            lvRec.text = ""
+            lvRec.layoutParams = lvRec.layoutParams.apply { width = (48 * resources.displayMetrics.density).toInt() }
+            return
+        }
+        val t = Text.time(System.currentTimeMillis() - r.start)
+        val sp = android.text.SpannableString(if (r.paused) "❚❚  REC en pausa" else "●  REC  $t")
+        sp.setSpan(android.text.style.ForegroundColorSpan(getColor(if (r.paused) R.color.gold else R.color.live_red)), 0, 2, 0)
+        recBadge.text = sp
+        recBadge.visibility = View.VISIBLE
+        if (r.paused) { recBlink?.cancel(); recBlink = null; recBadge.alpha = 1f }
+        else if (recBlink == null) {
+            recBlink = android.animation.ObjectAnimator.ofFloat(recBadge, View.ALPHA, 1f, 0.45f).apply {
+                duration = 900
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                start()
+            }
+        }
+        // El botón de grabar pasa a mostrar el estado (abre pausar/continuar/detener)
+        lvRec.text = if (r.paused) "En pausa" else "Grabando"
+        lvRec.contentDescription = "Grabación: pausar, continuar o detener"
+        lvRec.layoutParams = lvRec.layoutParams.apply { width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT }
+    }
+
     // ---------- Siguiente episodio en 10 segundos ----------
 
     private fun onTick() {
         val p = player ?: return
         val e = current ?: return
         if (liveControls.visibility == View.VISIBLE) updateControls()
+        if (recBadge.visibility == View.VISIBLE) updateRecBadge()
         if (!e.isLive && introShownFor != PlayerQueue.index && p.isPlaying) {
             val pos = p.currentPosition
             if (pos in 3_000..240_000 && p.duration > 15 * 60_000) {
@@ -909,6 +963,11 @@ class ChannelRowAdapter(
             append(position + 1).append("  ")
             if (isFav(e)) append("★ ")
             append(e.name)
+        }
+        Recordings.activeFor(holder.itemView.context, e)?.let { r ->
+            val sp = android.text.SpannableStringBuilder(holder.name.text).append(if (r.paused) "  ❚❚" else "  ●")
+            sp.setSpan(android.text.style.ForegroundColorSpan(if (r.paused) 0xFFFFC24D.toInt() else 0xFFFF4757.toInt()), sp.length - 2, sp.length, 0)
+            holder.name.text = sp
         }
         val now = Epg.nowNext(e).first
         holder.now.text = now?.let { "${it.range()}  ${it.title}" } ?: e.group
