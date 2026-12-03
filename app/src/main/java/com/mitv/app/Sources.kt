@@ -183,12 +183,12 @@ object Sources {
 
     // ---------- Carga ----------
 
-    fun read(ctx: Context, pl: Playlist): String = when {
+    fun read(ctx: Context, pl: Playlist, force: Boolean = false): String = when {
         pl.url.startsWith("asset:") ->
             ctx.assets.open(pl.url.removePrefix("asset:")).bufferedReader().use { it.readText() }
         pl.isLocal -> localFile(ctx, pl.url.removePrefix("file:")).readText()
-        pl.url == Archive.URL -> Archive.buildM3u(ctx)
-        Xtream.isXtream(pl.url) -> Xtream.buildM3u(ctx, pl.url)
+        pl.url == Archive.URL -> Archive.buildM3u(ctx, force)
+        Xtream.isXtream(pl.url) -> Xtream.buildM3u(ctx, pl.url, force)
         else -> {
             val req = Request.Builder().url(pl.url)
                 .header("User-Agent", "MiTV/${BuildConfig.VERSION_NAME} (Android TV)")

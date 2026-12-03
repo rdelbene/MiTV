@@ -206,6 +206,8 @@ class HomeActivity : BaseActivity() {
         handler.post(tickClock)
         handler.removeCallbacks(idleCheck)
         handler.postDelayed(idleCheck, 15_000)
+        handler.removeCallbacks(autoCheck)
+        handler.postDelayed(autoCheck, 10 * 60_000)
         lastInput = System.currentTimeMillis()
         // Fondo dinámico: sólo para pósters de películas y series
         TileAdapter.onTileFocused = { t -> setBackdrop(if (t.style == TileStyle.POSTER) t.image else null) }
@@ -220,6 +222,7 @@ class HomeActivity : BaseActivity() {
                 ).show()
             }
             pages.forEach { it?.refresh(changed) }
+            maybeAutoRefresh()
         }
         pages.getOrNull(currentTab)?.onShow()
     }
@@ -227,6 +230,7 @@ class HomeActivity : BaseActivity() {
     /** "⏳ Revisando canales 120/450 · ⏹" visible mientras hay tareas en segundo plano. */
     private fun updateTaskIndicator() {
         val text = when {
+            Library.refreshing -> "Actualizando listas"
             Health.isRunning -> "Revisando ${Health.checked}/${Health.total}"
             AltFinder.isRunning -> "Buscando señales"
             else -> null
@@ -339,6 +343,7 @@ class HomeActivity : BaseActivity() {
     override fun onPause() {
         handler.removeCallbacks(tickClock)
         handler.removeCallbacks(idleCheck)
+        handler.removeCallbacks(autoCheck)
         handler.removeCallbacks(ssNext)
         TileAdapter.onTileFocused = null
         pages.getOrNull(currentTab)?.onHide()
@@ -362,10 +367,28 @@ class HomeActivity : BaseActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /** Actualización automática opcional: en segundo plano, sin cortar lo que estás viendo. */
+    private val autoCheck = object : Runnable {
+        override fun run() { maybeAutoRefresh(); handler.postDelayed(this, 10 * 60_000) }
+    }
+
+    private fun maybeAutoRefresh() {
+        if (!Library.autoRefreshDue(this)) return
+        lifecycleScope.launch {
+            updateTaskIndicator()
+            val t = Runnable { updateTaskIndicator() }
+            handler.postDelayed(t, 300)
+            val changed = Library.load(this@HomeActivity, force = true, background = true)
+            updateTaskIndicator()
+            if (changed) pages.forEach { it?.refresh(true) }
+        }
+    }
+
     fun reload() {
         lifecycleScope.launch {
-            Toast.makeText(this@HomeActivity, "Recargando listas…", Toast.LENGTH_SHORT).show()
-            Library.load(this@HomeActivity, force = true)
+            Toast.makeText(this@HomeActivity, "Actualizando listas…", Toast.LENGTH_SHORT).show()
+            Library.load(this@HomeActivity, force = true, background = true)
+            updateTaskIndicator()
             pages.forEach { it?.refresh(true) }
             Toast.makeText(
                 this@HomeActivity,

@@ -43,9 +43,9 @@ object Archive {
     fun isSeries(url: String) = url.startsWith(TV)
 
     /** Arma una lista M3U con el catálogo (guardada 24 h para no consultar de más). */
-    fun buildM3u(ctx: Context): String {
+    fun buildM3u(ctx: Context, force: Boolean = false): String {
         val cache = File(ctx.filesDir, "archive_catalog.m3u")
-        if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < CACHE_HOURS * 3_600_000) {
+        if (!force && cache.exists() && System.currentTimeMillis() - cache.lastModified() < CACHE_HOURS * 3_600_000) {
             return cache.readText()
         }
         val sb = StringBuilder("#EXTM3U\n")

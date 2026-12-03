@@ -490,7 +490,7 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             act.startActivity(Intent(act, GuideActivity::class.java))
         }
         view.findViewById<Button>(R.id.pf_parental).setOnClickListener { parental() }
-        view.findViewById<Button>(R.id.pf_reload).setOnClickListener { act.reload() }
+        view.findViewById<Button>(R.id.pf_reload).setOnClickListener { listsMenu() }
         view.findViewById<Button>(R.id.pf_update).setOnClickListener { Updater.check(act, silent = false) }
         view.findViewById<Button>(R.id.pf_search).setOnClickListener { TileFactory.startSearch(act) }
         view.findViewById<Button>(R.id.pf_tmdb).setOnClickListener { tmdbDialog() }
@@ -576,6 +576,8 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         rows += "Perfil" to Profiles.active(act).name
         rows += "Desde el celular" to (ServerHub.address() ?: "conectá el equipo a la WiFi")
         rows += "Versión" to BuildConfig.VERSION_NAME
+        rows += "Listas" to "actualizadas ${Library.lastLoadedLabel()}" +
+            (Library.autoRefreshHours(act).takeIf { it > 0 }?.let { "  ·  se actualizan cada $it h" } ?: "  ·  a pedido")
         rows += "Canales" to Library.live.size.toString()
         rows += "Películas" to Library.movies.size.toString()
         rows += "Series" to "${Library.shows.size}  (${Library.vod.size - Library.movies.size} episodios)"
@@ -629,6 +631,31 @@ class ProfilePage(act: HomeActivity) : Page(act) {
             toast("No hay canales caídos. Primero usá \"Revisar todos los canales\"."); return
         }
         ChannelMenu.search(act, null) { act.refreshAll(); updateInfo() }
+    }
+
+    // ---------- Actualizar listas ----------
+
+    private fun listsMenu() {
+        val h = Library.autoRefreshHours(act)
+        val opts = arrayOf(
+            "Actualizar ahora",
+            "Actualizar solas mientras la app está abierta: " + if (h == 0) "No (sólo a pedido)" else "cada $h h",
+        )
+        AlertDialog.Builder(act)
+            .setCustomTitle(menuTitle(act, "Listas",
+                "Al abrir la app se usan las listas guardadas (no se descargan de nuevo). Última actualización: ${Library.lastLoadedLabel()}."))
+            .setItems(opts) { _, w ->
+                if (w == 0) act.reload()
+                else {
+                    val hours = intArrayOf(0, 1, 3, 6, 12, 24)
+                    val labels = hours.map { if (it == 0) "No, sólo cuando yo lo pida" else "Cada $it hora" + if (it > 1) "s" else "" }.toTypedArray()
+                    AlertDialog.Builder(act)
+                        .setCustomTitle(menuTitle(act, "Actualizar solas", "Se bajan en segundo plano mientras usás la app, sin cortar lo que estás viendo."))
+                        .setSingleChoiceItems(labels, hours.indexOf(h).coerceAtLeast(0)) { d, i ->
+                            Library.setAutoRefreshHours(act, hours[i]); d.dismiss(); updateInfo()
+                        }.show()
+                }
+            }.show()
     }
 
     // ---------- Apariencia ----------

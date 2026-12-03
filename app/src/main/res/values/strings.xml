@@ -44,7 +44,7 @@
     <string name="pf_guide">Guía de canales</string>
     <string name="pf_search">Buscar</string>
     <string name="pf_parental">Control parental</string>
-    <string name="pf_reload">Recargar listas</string>
+    <string name="pf_reload">Actualizar listas</string>
     <string name="pf_update">Actualizar app</string>
     <string name="guide_prev">1 h</string>
     <string name="guide_now">Ahora</string>

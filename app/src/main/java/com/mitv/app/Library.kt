@@ -29,53 +29,192 @@ object Library {
     val isEmpty get() = live.isEmpty() && vod.isEmpty()
     @Volatile var isLoading = false; private set
 
-    /** Carga (o recarga si cambiaron las listas). Devuelve true si recargó. */
-    suspend fun load(ctx: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+    /** Última vez que se bajaron las listas (ms). */
+    @Volatile var lastLoaded = 0L; private set
+    /** true mientras se actualizan en segundo plano. */
+    @Volatile var refreshing = false; private set
+    @Volatile private var contentHash = 0
+
+    /**
+     * Carga las listas.
+     *  - Si no cambiaron y ya están en memoria, no hace nada.
+     *  - Al abrir la app usa la copia guardada (instantáneo, sin internet).
+     *  - force = bajar todo de nuevo. background = sin pantalla de carga y conservando lo que hay si falla.
+     * Devuelve true si el contenido cambió (hay que redibujar).
+     */
+    suspend fun load(ctx: Context, force: Boolean = false, background: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         val app = ctx.applicationContext
         val sig = Sources.signature(app)
         if (!force && sig == signature) return@withContext false
-        isLoading = true
+        if (!force && signature == null && loadCache(app, sig)) return@withContext true
+        if (background) refreshing = true else isLoading = true
         try {
-
-        val all = mutableListOf<MediaEntry>()
-        val epg = linkedSetOf<String>()
-        val errs = mutableListOf<String>()
-        val st = HashMap<String, Stats>()
-        for (pl in Sources.getPlaylists(app).filter { it.enabled }) {
-            try {
-                val parsed = M3uParser.parse(Sources.read(app, pl), pl.type)
-                all += parsed.entries
-                epg += parsed.epgUrls
-                st[pl.id] = Stats(
-                    parsed.entries.count { it.kind == Kind.LIVE },
-                    parsed.entries.count { it.kind == Kind.MOVIE },
-                    parsed.entries.count { it.kind == Kind.SERIES },
-                    if (parsed.entries.isEmpty()) "la lista está vacía" else null,
-                )
-            } catch (e: Exception) {
-                val msg = e.message ?: e.javaClass.simpleName
-                errs += "${pl.name}: $msg"
-                st[pl.id] = Stats(0, 0, 0, msg)
+            val all = mutableListOf<MediaEntry>()
+            val epg = linkedSetOf<String>()
+            val errs = mutableListOf<String>()
+            val st = HashMap<String, Stats>()
+            val enabled = Sources.getPlaylists(app).filter { it.enabled }
+            for (pl in enabled) {
+                try {
+                    val parsed = M3uParser.parse(Sources.read(app, pl, force), pl.type)
+                    all += parsed.entries
+                    epg += parsed.epgUrls
+                    st[pl.id] = Stats(
+                        parsed.entries.count { it.kind == Kind.LIVE },
+                        parsed.entries.count { it.kind == Kind.MOVIE },
+                        parsed.entries.count { it.kind == Kind.SERIES },
+                        if (parsed.entries.isEmpty()) "la lista está vacía" else null,
+                    )
+                } catch (e: Exception) {
+                    val msg = e.message ?: e.javaClass.simpleName
+                    errs += "${pl.name}: $msg"
+                    st[pl.id] = Stats(0, 0, 0, msg)
+                }
             }
+            // En segundo plano, si no bajó nada (sin internet), se conserva lo que había
+            if (background && all.isEmpty() && enabled.isNotEmpty() && !isEmpty) return@withContext false
+            epg += Sources.getEpgUrls(app)
+            val unique = dedupe(all)
+            val hash = hashOf(unique)
+            val changed = hash != contentHash || sig != signature || isEmpty
+            stats = st
+            errors = errs
+            lastLoaded = System.currentTimeMillis()
+            if (changed) {
+                apply(app, unique, all.size - unique.size, epg.toList(), sig, hash)
+                startEpg(app, force = true)
+            } else signature = sig
+            saveCache(app, sig, unique, all.size - unique.size, epg.toList(), errs, st)
+            Meta.enrich(app)
+            Health.autoCheck(app)
+            changed || !background
+        } finally {
+            isLoading = false
+            refreshing = false
         }
-        stats = st
-        epg += Sources.getEpgUrls(app)
+    }
 
-        val unique = dedupe(all)
-        duplicatesRemoved = all.size - unique.size
+    private fun apply(app: Context, unique: List<MediaEntry>, dups: Int, epg: List<String>, sig: String, hash: Int) {
+        duplicatesRemoved = dups
         live = mergeAlternatives(app, unique.filter { it.isLive })
         vod = unique.filter { !it.isLive }
         shows = Show.build(unique.filter { it.kind == Kind.SERIES })
         showByKey = shows.associateBy { it.key }
-        errors = errs
-        epgUrls = epg.toList()
+        epgUrls = epg
         signature = sig
-        startEpg(app, force = true)
-        Meta.enrich(app)
-        Health.autoCheck(app)
-        true
-        } finally {
-            isLoading = false
+        contentHash = hash
+    }
+
+    private fun hashOf(list: List<MediaEntry>): Int {
+        var h = list.size
+        for (e in list) h = 31 * h + e.url.hashCode() + 7 * e.name.hashCode()
+        return h
+    }
+
+    // ---------- Copia guardada de las listas ----------
+    // Formato de texto comprimido: una línea por canal/título, campos separados por tabulación.
+
+    private fun cacheFile(ctx: Context) = java.io.File(ctx.filesDir, "library_cache.gz")
+
+    private fun clean(s: String?) = (s ?: "").replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+
+    private fun saveCache(app: Context, sig: String, list: List<MediaEntry>, dups: Int, epg: List<String>,
+                          errs: List<String>, st: Map<String, Stats>) {
+        try {
+            val tmp = java.io.File(app.filesDir, "library_cache.tmp")
+            java.util.zip.GZIPOutputStream(tmp.outputStream().buffered(256 * 1024)).bufferedWriter().use { w ->
+                w.write("#v\t1\n")
+                w.write("#sig\t" + clean(sig) + "\n")
+                w.write("#time\t$lastLoaded\n")
+                w.write("#dups\t$dups\n")
+                epg.forEach { w.write("#epg\t" + clean(it) + "\n") }
+                errs.forEach { w.write("#err\t" + clean(it) + "\n") }
+                st.forEach { (id, s) -> w.write("#stat\t$id\t${s.live}\t${s.movies}\t${s.episodes}\t${clean(s.error)}\n") }
+                for (e in list) {
+                    w.write(e.kind.ordinal.toString()); w.write("\t")
+                    w.write(clean(e.name)); w.write("\t")
+                    w.write(clean(e.group)); w.write("\t")
+                    w.write(clean(e.logo)); w.write("\t")
+                    w.write(clean(e.tvgId)); w.write("\t")
+                    w.write(e.urls.joinToString("\u0001") { clean(it) })
+                    w.write("\n")
+                }
+            }
+            tmp.renameTo(cacheFile(app))
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Lee la copia guardada. Sólo la usa si las listas configuradas son las mismas. */
+    private fun loadCache(app: Context, sig: String): Boolean {
+        val f = cacheFile(app)
+        if (!f.exists()) return false
+        return try {
+            val list = ArrayList<MediaEntry>(4096)
+            val epg = mutableListOf<String>()
+            val errs = mutableListOf<String>()
+            val st = HashMap<String, Stats>()
+            var fileSig: String? = null
+            var time = 0L
+            var dups = 0
+            val kinds = Kind.entries
+            java.util.zip.GZIPInputStream(f.inputStream().buffered(256 * 1024)).bufferedReader().useLines { lines ->
+                for (l in lines) {
+                    if (l.startsWith("#")) {
+                        val p = l.split('\t')
+                        when (p[0]) {
+                            "#sig" -> fileSig = p.getOrNull(1)
+                            "#time" -> time = p.getOrNull(1)?.toLongOrNull() ?: 0
+                            "#dups" -> dups = p.getOrNull(1)?.toIntOrNull() ?: 0
+                            "#epg" -> p.getOrNull(1)?.let { epg += it }
+                            "#err" -> p.getOrNull(1)?.let { errs += it }
+                            "#stat" -> if (p.size >= 5) st[p[1]] = Stats(p[2].toInt(), p[3].toInt(), p[4].toInt(), p.getOrNull(5)?.ifBlank { null })
+                        }
+                        continue
+                    }
+                    val p = l.split('\t')
+                    if (p.size < 6) continue
+                    list += MediaEntry(
+                        name = p[1], urls = p[5].split('\u0001'), logo = p[3].ifEmpty { null },
+                        group = p[2], tvgId = p[4].ifEmpty { null }, kind = kinds[p[0].toInt()],
+                    )
+                }
+            }
+            if (fileSig != sig || list.isEmpty()) return false
+            stats = st
+            errors = errs
+            lastLoaded = time
+            apply(app, list, dups, epg, sig, hashOf(list))
+            startEpg(app)
+            Meta.enrich(app)
+            Health.autoCheck(app)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    // ---------- Actualización automática (opcional, mientras la app está abierta) ----------
+
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("mitv_refresh", Context.MODE_PRIVATE)
+
+    /** Cada cuántas horas actualizar solas (0 = sólo a pedido). */
+    fun autoRefreshHours(ctx: Context) = prefs(ctx).getInt("hours", 0)
+    fun setAutoRefreshHours(ctx: Context, h: Int) = prefs(ctx).edit().putInt("hours", h).apply()
+
+    fun autoRefreshDue(ctx: Context): Boolean {
+        val h = autoRefreshHours(ctx)
+        return h > 0 && !refreshing && !isLoading && System.currentTimeMillis() - lastLoaded > h * 3_600_000L
+    }
+
+    fun lastLoadedLabel(): String {
+        if (lastLoaded <= 0) return "nunca"
+        val min = (System.currentTimeMillis() - lastLoaded) / 60_000
+        return when {
+            min < 1 -> "recién"
+            min < 60 -> "hace $min min"
+            min < 48 * 60 -> "hace ${min / 60} h"
+            else -> "hace ${min / 1440} días"
         }
     }
 

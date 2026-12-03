@@ -21,6 +21,7 @@ class SplashActivity : BaseActivity() {
         lifecycleScope.launch {
             status.text = getString(R.string.loading)
             // Si alguna lista tarda mucho, entramos igual y sigue cargando adentro
+            // Con listas guardadas abre al instante; si es la primera vez, las descarga
             withTimeoutOrNull(12_000) { Library.load(this@SplashActivity) }
             delay(300)
             val next = if (Profiles.all(this@SplashActivity).size > 1) ProfilesActivity::class.java else HomeActivity::class.java
