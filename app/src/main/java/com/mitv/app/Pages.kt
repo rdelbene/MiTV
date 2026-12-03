@@ -698,8 +698,12 @@ class ProfilePage(act: HomeActivity) : Page(act) {
     private fun backupMenu() {
         if (act.isTv()) {
             AlertDialog.Builder(act)
-                .setCustomTitle(menuTitle(act, "Copia de seguridad", "Guarda listas, favoritos, \"seguir viendo\", guías y ajustes."))
-                .setItems(arrayOf("Hacerla desde el celular (recomendado)", "Compartir el archivo desde este equipo", "Restaurar desde un archivo de este equipo")) { _, w ->
+                .setCustomTitle(menuTitle(act, "Copiar configuración", "Listas, favoritos, \"seguir viendo\", perfiles, guías y ajustes, para tenerlos igual en otro equipo."))
+                .setItems(arrayOf("Traer la configuración de otro equipo (misma WiFi)", "Enviar mi configuración a otro equipo (misma WiFi)",
+                    "Hacerla desde el celular (archivo)", "Compartir el archivo desde este equipo", "Restaurar desde un archivo de este equipo")) { _, w0 ->
+                    if (w0 == 0) { act.pullConfig(); return@setItems }
+                    if (w0 == 1) { act.pushConfig(); return@setItems }
+                    val w = w0 - 2
                     when (w) {
                         0 -> AlertDialog.Builder(act)
                             .setTitle("Desde el celular")
@@ -713,9 +717,15 @@ class ProfilePage(act: HomeActivity) : Page(act) {
                 }.show()
         } else {
             AlertDialog.Builder(act)
-                .setCustomTitle(menuTitle(act, "Copia de seguridad", "Guarda listas, favoritos, \"seguir viendo\", guías y ajustes."))
-                .setItems(arrayOf("Guardar o compartir una copia", "Restaurar desde un archivo")) { _, w ->
-                    if (w == 0) act.exportBackup() else act.importBackup()
+                .setCustomTitle(menuTitle(act, "Copiar configuración", "Listas, favoritos, \"seguir viendo\", perfiles, guías y ajustes, para tenerlos igual en otro equipo."))
+                .setItems(arrayOf("Traer la configuración de otro equipo (misma WiFi)", "Enviar mi configuración a otro equipo (misma WiFi)",
+                    "Guardar o compartir una copia (archivo)", "Restaurar desde un archivo")) { _, w ->
+                    when (w) {
+                        0 -> act.pullConfig()
+                        1 -> act.pushConfig()
+                        2 -> act.exportBackup()
+                        else -> act.importBackup()
+                    }
                 }.show()
         }
     }

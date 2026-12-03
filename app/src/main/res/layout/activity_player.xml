@@ -24,6 +24,8 @@
 
     <include layout="@layout/view_next_episode" />
 
+    <include layout="@layout/view_skip_intro" />
+
     <!-- Lista lateral de canales -->
     <LinearLayout
         android:id="@+id/list_panel"

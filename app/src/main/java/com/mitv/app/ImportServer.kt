@@ -137,6 +137,9 @@ class ImportServer(context: Context, private val onChange: () -> Unit) {
                     method == "POST" && path == "/api/remote/play" -> {
                         Remote.play(ctx, JSONObject(text).optString("k")); json(c, 200, JSONObject().put("ok", true))
                     }
+                    method == "POST" && path == "/api/remote/open" -> {
+                        Remote.open(ctx, JSONObject(text)); json(c, 200, JSONObject().put("ok", true))
+                    }
                     method == "POST" && path == "/api/remote/cmd" -> {
                         Remote.command(ctx, JSONObject(text).optString("c")); json(c, 200, JSONObject().put("ok", true))
                     }

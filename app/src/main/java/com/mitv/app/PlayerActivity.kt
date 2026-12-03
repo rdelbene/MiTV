@@ -84,6 +84,8 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     private var pipEntry: MediaEntry? = null
     private var pickingPip = false
     private val leveler = Leveler()
+    private lateinit var skipIntro: View
+    private var introShownFor = -1
     private val hideControls = Runnable { liveControls.visibility = View.GONE; playerView.requestFocus() }
     private val tick = object : Runnable {
         override fun run() { onTick(); handler.postDelayed(this, 1000) }
@@ -128,9 +130,16 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         }
         findViewById<View>(R.id.lv_swap).setOnClickListener { swapPip(); poke() }
         findViewById<View>(R.id.lv_opts).setOnClickListener { showOptions() }
+        findViewById<View>(R.id.lv_mosaic).setOnClickListener { chooseMosaic() }
         findViewById<View>(R.id.lv_rec).setOnClickListener { current?.let { RecordUi.recordLive(this, it) } }
 
         numEntry = findViewById(R.id.num_entry)
+        skipIntro = findViewById(R.id.skip_intro)
+        skipIntro.setOnClickListener {
+            player?.let { it.seekTo(it.currentPosition + Look.introSeconds(this) * 1000L) }
+            skipIntro.visibility = View.GONE
+            playerView.requestFocus()
+        }
         pipFrame = findViewById(R.id.pip_frame)
         pipView = findViewById(R.id.pip_view)
         pipView.useController = false
@@ -557,6 +566,34 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         startPip(big)
     }
 
+    // ---------- Mosaico ----------
+
+    /** Elegir hasta 4 canales (el actual ya viene marcado). */
+    private fun chooseMosaic() {
+        val list = PlayerQueue.items.filter { it.isLive }
+        val cur = current ?: return
+        if (list.size < 2) { toast("Hacen falta al menos 2 canales en la lista"); return }
+        val checked = BooleanArray(list.size) { list[it] == cur }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setCustomTitle(menuTitle(this, "Mosaico", "Elegí hasta 4 canales"))
+            .setMultiChoiceItems(list.map { it.name }.toTypedArray(), checked) { d, i, c ->
+                if (c && checked.count { it } >= 4) {
+                    (d as androidx.appcompat.app.AlertDialog).listView.setItemChecked(i, false)
+                    toast("Máximo 4 canales")
+                } else checked[i] = c
+            }
+            .setPositiveButton("Ver mosaico") { _, _ ->
+                val chosen = list.filterIndexed { i, _ -> checked[i] }
+                if (chosen.size < 2) { toast("Elegí al menos 2 canales"); return@setPositiveButton }
+                stopPip()
+                MosaicActivity.open(this, chosen, list)
+                finish()
+            }
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dialog.show()
+    }
+
     // ---------- Opciones: audio, subtítulos, imagen, apagado ----------
 
     private class TrackOpt(val group: Tracks.Group, val index: Int, val label: String, val selected: Boolean)
@@ -591,6 +628,11 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         opts += "Audio: " + (audio.firstOrNull { it.selected }?.label ?: "automático") to { chooseTrack(C.TRACK_TYPE_AUDIO, audio) }
         opts += "Subtítulos: " + (subs.firstOrNull { it.selected }?.label ?: "desactivados") to { chooseTrack(C.TRACK_TYPE_TEXT, subs) }
         opts += "Formato de imagen: " + resizeLabel() to { chooseResize() }
+        if (current?.isLive != true) {
+            val sp = player?.playbackParameters?.speed ?: 1f
+            opts += "Velocidad: " + speedLabel(sp) to { chooseSpeed() }
+            opts += "Saltar intro: ${Look.introSeconds(this)} segundos" to { chooseIntro() }
+        }
         opts += "Volumen parejo entre canales: " + (if (Look.normalize(this)) "Sí" else "No") to {
             val on = !Look.normalize(this)
             Look.setNormalize(this, on)
@@ -599,6 +641,13 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             toast(if (on) "Volumen parejo activado" else "Volumen parejo desactivado")
         }
         opts += "Apagado automático: " + SleepTimer.label() to { SleepTimer.chooser(this) }
+        if (!isTv()) current?.let { e ->
+            opts += "Ver en la tele" to {
+                Lan.sendToTv(this, e, if (e.isLive) 0 else player?.currentPosition ?: 0) {
+                    saveProgress(); player?.playWhenReady = false; finish()
+                }
+            }
+        }
         if (!isTv()) opts += "Ventana flotante al salir: " + (if (Look.pip(this)) "Sí" else "No") to {
             Look.setPip(this, !Look.pip(this))
         }
@@ -606,6 +655,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             if (e.isLive) opts += "Grabar este canal" to { RecordUi.recordLive(this, e) }
             else if (!e.url.startsWith("file:")) opts += "Descargar para ver sin conexión" to { RecordUi.download(this, e) }
         }
+        if (current?.isLive == true) opts += "Mosaico de 4 canales" to { chooseMosaic() }
         if (current?.isLive == true) {
             opts += (if (pipEntry != null) "Cerrar el segundo canal" else "Ver dos canales a la vez") to {
                 if (pipEntry != null) stopPip() else { pickingPip = true; liveControls.visibility = View.GONE; showList(); toast("Elegí el segundo canal") }
@@ -637,6 +687,26 @@ class PlayerActivity : BaseActivity(), Remote.Target {
                 }
                 p.trackSelectionParameters = b.build()
                 d.dismiss()
+            }.show()
+    }
+
+    private fun speedLabel(s: Float) = (if (s == s.toInt().toFloat()) s.toInt().toString() else s.toString().replace('.', ',')) + "×"
+
+    private fun chooseSpeed() {
+        val speeds = floatArrayOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+        val cur = player?.playbackParameters?.speed ?: 1f
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Velocidad")
+            .setSingleChoiceItems(speeds.map { speedLabel(it) + if (it == 1f) " (normal)" else "" }.toTypedArray(), speeds.indexOfFirst { it == cur }.coerceAtLeast(1)) { d, i ->
+                player?.setPlaybackSpeed(speeds[i]); d.dismiss()
+            }.show()
+    }
+
+    private fun chooseIntro() {
+        val secs = intArrayOf(30, 60, 90, 120, 180)
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("¿Cuánto salta \"Saltar intro\"?")
+            .setSingleChoiceItems(secs.map { if (it < 60) "$it segundos" else "${it / 60} min" + if (it % 60 != 0) " ${it % 60} s" else "" }.toTypedArray(),
+                secs.indexOf(Look.introSeconds(this)).coerceAtLeast(2)) { d, i ->
+                Look.setIntroSeconds(this, secs[i]); d.dismiss()
             }.show()
     }
 
@@ -714,6 +784,19 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         val p = player ?: return
         val e = current ?: return
         if (liveControls.visibility == View.VISIBLE) updateControls()
+        if (!e.isLive && introShownFor != PlayerQueue.index && p.isPlaying) {
+            val pos = p.currentPosition
+            if (pos in 3_000..240_000 && p.duration > 15 * 60_000) {
+                introShownFor = PlayerQueue.index
+                skipIntro.visibility = View.VISIBLE
+                if (!playerView.isInTouchMode) skipIntro.requestFocus()
+                handler.postDelayed({
+                    val had = skipIntro.hasFocus()
+                    skipIntro.visibility = View.GONE
+                    if (had) playerView.requestFocus()
+                }, 12_000)
+            }
+        }
         if (e.kind != Kind.SERIES || e.isLive) return
         val next = PlayerQueue.items.getOrNull(PlayerQueue.index + 1) ?: return
         if (next.kind != Kind.SERIES || nextDismissedFor == PlayerQueue.index) return

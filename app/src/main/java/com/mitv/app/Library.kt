@@ -114,6 +114,8 @@ object Library {
     // ---------- Copia guardada de las listas ----------
     // Formato de texto comprimido: una línea por canal/título, campos separados por tabulación.
 
+    private const val CACHE_VERSION = "2"
+
     private fun cacheFile(ctx: Context) = java.io.File(ctx.filesDir, "library_cache.gz")
 
     private fun clean(s: String?) = (s ?: "").replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
@@ -123,7 +125,7 @@ object Library {
         try {
             val tmp = java.io.File(app.filesDir, "library_cache.tmp")
             java.util.zip.GZIPOutputStream(tmp.outputStream().buffered(256 * 1024)).bufferedWriter().use { w ->
-                w.write("#v\t1\n")
+                w.write("#v\t$CACHE_VERSION\n")
                 w.write("#sig\t" + clean(sig) + "\n")
                 w.write("#time\t$lastLoaded\n")
                 w.write("#dups\t$dups\n")
@@ -155,6 +157,7 @@ object Library {
             val errs = mutableListOf<String>()
             val st = HashMap<String, Stats>()
             var fileSig: String? = null
+            var version = ""
             var time = 0L
             var dups = 0
             val kinds = Kind.entries
@@ -163,6 +166,7 @@ object Library {
                     if (l.startsWith("#")) {
                         val p = l.split('\t')
                         when (p[0]) {
+                            "#v" -> version = p.getOrNull(1).orEmpty()
                             "#sig" -> fileSig = p.getOrNull(1)
                             "#time" -> time = p.getOrNull(1)?.toLongOrNull() ?: 0
                             "#dups" -> dups = p.getOrNull(1)?.toIntOrNull() ?: 0
@@ -180,7 +184,7 @@ object Library {
                     )
                 }
             }
-            if (fileSig != sig || list.isEmpty()) return false
+            if (version != CACHE_VERSION || fileSig != sig || list.isEmpty()) return false
             stats = st
             errors = errs
             lastLoaded = time

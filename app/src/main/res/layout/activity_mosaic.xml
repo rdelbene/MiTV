@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:orientation="vertical"
+    android:padding="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/mo_c0"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mosaic_cell"
+            android:clickable="true"
+            android:focusable="true"
+            android:longClickable="true"
+            android:padding="4dp">
+
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/mo_v0"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:duplicateParentState="false"
+                android:focusable="false" />
+
+            <TextView
+                android:id="@+id/mo_l0"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_badge"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="3dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+        </FrameLayout>
+        <FrameLayout
+            android:id="@+id/mo_c1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mosaic_cell"
+            android:clickable="true"
+            android:focusable="true"
+            android:longClickable="true"
+            android:padding="4dp">
+
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/mo_v1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:duplicateParentState="false"
+                android:focusable="false" />
+
+            <TextView
+                android:id="@+id/mo_l1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_badge"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="3dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/mo_c2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mosaic_cell"
+            android:clickable="true"
+            android:focusable="true"
+            android:longClickable="true"
+            android:padding="4dp">
+
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/mo_v2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:duplicateParentState="false"
+                android:focusable="false" />
+
+            <TextView
+                android:id="@+id/mo_l2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_badge"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="3dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+        </FrameLayout>
+        <FrameLayout
+            android:id="@+id/mo_c3"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_mosaic_cell"
+            android:clickable="true"
+            android:focusable="true"
+            android:longClickable="true"
+            android:padding="4dp">
+
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/mo_v3"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:duplicateParentState="false"
+                android:focusable="false" />
+
+            <TextView
+                android:id="@+id/mo_l3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_badge"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="3dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="13sp" />
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

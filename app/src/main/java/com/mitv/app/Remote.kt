@@ -19,12 +19,12 @@ object ServerHub {
     fun start(ctx: Context): Boolean {
         if (server != null) return true
         val s = ImportServer(ctx.applicationContext) { main.post { listeners.forEach { it() } } }
-        if (s.start()) server = s
+        if (s.start()) { server = s; Lan.register(ctx, s.port) }
         return server != null
     }
 
     @Synchronized
-    fun stop() { server?.stop(); server = null }
+    fun stop(ctx: Context? = null) { server?.stop(); server = null; ctx?.let { Lan.unregister(it) } }
 
     fun address(): String? = server?.address()
 }
@@ -56,6 +56,30 @@ object Remote {
             PlayerQueue.set(live, e)
             ctx.startActivity(Intent(ctx, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    /** Otro equipo (por ejemplo el celular) manda algo para ver acá, en el mismo punto. */
+    fun open(ctx: Context, o: org.json.JSONObject) = main.post {
+        val url = o.optString("url")
+        val key = o.optString("key")
+        val kind = runCatching { Kind.valueOf(o.optString("kind")) }.getOrDefault(Kind.LIVE)
+        val live = Library.visibleLive(ctx)
+        val e = (if (kind == Kind.LIVE) live.firstOrNull { it.url == url || it.key == key } else null)
+            ?: Library.vod.firstOrNull { it.url == url }
+            ?: MediaEntry(
+                name = o.optString("name"), urls = listOf(url), logo = o.optString("logo").ifBlank { null },
+                group = o.optString("group"), tvgId = o.optString("tvg").ifBlank { null }, kind = kind,
+            )
+        val queue = when {
+            e.isLive -> if (live.contains(e)) live else listOf(e)
+            else -> Library.showOf(e)?.episodes ?: listOf(e)
+        }
+        PlayerQueue.set(queue, e)
+        ctx.startActivity(
+            Intent(ctx, PlayerActivity::class.java)
+                .putExtra(PlayerActivity.EXTRA_START, if (e.isLive) 0L else o.optLong("pos"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     fun command(ctx: Context, c: String) = main.post {

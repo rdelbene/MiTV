@@ -11,6 +11,25 @@ data class ParsedPlaylist(val entries: List<MediaEntry>, val epgUrls: List<Strin
  */
 object M3uParser {
     private const val NO_GROUP = "Sin categoría"
+
+    /** Categorías de iptv-org (en inglés) → castellano. "Undefined" = sin categoría asignada. */
+    private val GROUPS = mapOf(
+        "undefined" to NO_GROUP, "general" to "General", "news" to "Noticias", "sports" to "Deportes",
+        "movies" to "Cine", "series" to "Series", "kids" to "Infantiles", "animation" to "Animación",
+        "music" to "Música", "entertainment" to "Entretenimiento", "documentary" to "Documentales",
+        "education" to "Educación", "culture" to "Cultura", "comedy" to "Comedia", "cooking" to "Cocina",
+        "lifestyle" to "Estilo de vida", "travel" to "Viajes", "outdoor" to "Aire libre", "auto" to "Autos",
+        "business" to "Negocios", "classic" to "Clásicos", "family" to "Familia", "legislative" to "Legislativos",
+        "religious" to "Religión", "science" to "Ciencia", "shop" to "Compras", "weather" to "Clima",
+        "relax" to "Relax", "public" to "Públicos", "interactive" to "Interactivos", "xxx" to "Adultos",
+    )
+
+    /** "News;Sports" → "Noticias" (la primera); traduce si es una categoría conocida. */
+    private fun group(raw: String?): String {
+        val g = raw?.substringBefore(';')?.trim().orEmpty()
+        if (g.isEmpty()) return NO_GROUP
+        return GROUPS[g.lowercase()] ?: g
+    }
     private val attrRegex = Regex("""([\w-]+)="([^"]*)"""")
     private val episodeRegex =
         Regex("""(?i)\b[st]\d{1,2}\s*[ex]\d{1,3}\b|\b\d{1,2}x\d{1,3}\b|temporada|cap[ií]tulo|episod""")
@@ -45,14 +64,14 @@ object M3uParser {
                         .toDoubleOrNull() ?: -1.0
                     logo = attrs["tvg-logo"]?.takeIf { it.isNotBlank() }
                     tvgId = attrs["tvg-id"]?.takeIf { it.isNotBlank() }
-                    group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: NO_GROUP
+                    group = group(attrs["group-title"])
                     val afterAttrs = line.lastIndexOf('"').coerceAtLeast(0)
                     val comma = line.indexOf(',', afterAttrs)
                     name = (if (comma >= 0) line.substring(comma + 1).trim() else "")
                         .ifEmpty { attrs["tvg-name"] ?: "Sin nombre" }
                 }
                 line.startsWith("#EXTGRP:", ignoreCase = true) -> {
-                    group = line.substringAfter(':').trim().ifEmpty { NO_GROUP }
+                    group = group(line.substringAfter(':'))
                 }
                 line.isEmpty() || line.startsWith("#") -> Unit
                 else -> {

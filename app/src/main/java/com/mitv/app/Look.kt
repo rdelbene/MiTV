@@ -34,6 +34,10 @@ object Look {
     fun pip(ctx: Context) = prefs(ctx).getBoolean("pip", true)
     fun setPip(ctx: Context, on: Boolean) = prefs(ctx).edit().putBoolean("pip", on).apply()
 
+    /** Segundos que salta "Saltar intro" (por defecto 90). */
+    fun introSeconds(ctx: Context) = prefs(ctx).getInt("intro_s", 90)
+    fun setIntroSeconds(ctx: Context, s: Int) = prefs(ctx).edit().putInt("intro_s", s).apply()
+
     fun resizeMode(ctx: Context) = prefs(ctx).getInt("resize", 0)
     fun setResizeMode(ctx: Context, m: Int) = prefs(ctx).edit().putInt("resize", m).apply()
 

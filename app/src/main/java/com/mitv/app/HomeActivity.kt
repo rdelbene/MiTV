@@ -81,6 +81,45 @@ class HomeActivity : BaseActivity() {
         }
     }
 
+    /** Trae la configuración de otro equipo con MiTV en la misma WiFi. */
+    fun pullConfig() {
+        Lan.pick(this, "Traer configuración", onlyTv = false) { d ->
+            AlertDialog.Builder(this)
+                .setCustomTitle(menuTitle(this, "¿Traer la configuración de ${d.name}?",
+                    "Reemplaza tus listas, favoritos, \"seguir viendo\", perfiles y ajustes por los de ese equipo."))
+                .setPositiveButton("Traer") { _, _ ->
+                    lifecycleScope.launch {
+                        val msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { Backup.restore(this@HomeActivity, Lan.get(d, "/api/backup")) }
+                                .getOrElse { "No se pudo: ${it.message}" }
+                        }
+                        Toast.makeText(this@HomeActivity, msg, Toast.LENGTH_LONG).show()
+                        Library.load(this@HomeActivity, force = true)
+                        pages.forEach { it?.refresh(true) }
+                    }
+                }.setNegativeButton("Cancelar", null).show()
+        }
+    }
+
+    /** Manda la configuración de este equipo a otro con MiTV en la misma WiFi. */
+    fun pushConfig() {
+        Lan.pick(this, "Enviar configuración", onlyTv = false) { d ->
+            AlertDialog.Builder(this)
+                .setCustomTitle(menuTitle(this, "¿Enviar tu configuración a ${d.name}?",
+                    "En ese equipo se reemplazan las listas, favoritos, \"seguir viendo\", perfiles y ajustes por los de este."))
+                .setPositiveButton("Enviar") { _, _ ->
+                    lifecycleScope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { Lan.post(d, "/api/restore", org.json.JSONObject().put("data", Backup.export(this@HomeActivity))) }
+                        }
+                        Toast.makeText(this@HomeActivity,
+                            r.fold({ "Listo: ${d.name} ya tiene tu configuración" }, { "No se pudo: ${it.message}" }),
+                            Toast.LENGTH_LONG).show()
+                    }
+                }.setNegativeButton("Cancelar", null).show()
+        }
+    }
+
     fun importBackup() {
         try { pickBackup.launch(arrayOf("application/json", "text/*", "*/*")) }
         catch (_: Exception) { Toast.makeText(this, "Este equipo no tiene explorador de archivos", Toast.LENGTH_LONG).show() }
@@ -351,7 +390,7 @@ class HomeActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing) ServerHub.stop()
+        if (isFinishing) ServerHub.stop(this)
         Epg.removeListener(epgListener)
         Meta.removeListener(statusListener)
         Health.removeListener(statusListener)
