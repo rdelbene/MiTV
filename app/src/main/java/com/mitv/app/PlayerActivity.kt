@@ -584,30 +584,83 @@ class PlayerActivity : BaseActivity(), Remote.Target {
 
     // ---------- Mosaico ----------
 
-    /** Elegir hasta 4 canales (el actual ya viene marcado). */
+    /**
+     * Elegir hasta 4 canales (el actual ya viene marcado).
+     * El botón "Ver mosaico" queda arriba, siempre a mano; al marcar el 4.º se abre solo.
+     */
     private fun chooseMosaic() {
         val list = PlayerQueue.items.filter { it.isLive }
         val cur = current ?: return
         if (list.size < 2) { toast("Hacen falta al menos 2 canales en la lista"); return }
-        val checked = BooleanArray(list.size) { list[it] == cur }
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setCustomTitle(menuTitle(this, "Mosaico", "Elegí hasta 4 canales"))
-            .setMultiChoiceItems(list.map { it.name }.toTypedArray(), checked) { d, i, c ->
-                if (c && checked.count { it } >= 4) {
-                    (d as androidx.appcompat.app.AlertDialog).listView.setItemChecked(i, false)
-                    toast("Máximo 4 canales")
-                } else checked[i] = c
-            }
-            .setPositiveButton("Ver mosaico") { _, _ ->
-                val chosen = list.filterIndexed { i, _ -> checked[i] }
-                if (chosen.size < 2) { toast("Elegí al menos 2 canales"); return@setPositiveButton }
-                stopPip()
-                MosaicActivity.open(this, chosen, list)
-                finish()
-            }
-            .setNegativeButton("Cancelar", null)
-            .create()
+        val chosen = LinkedHashSet<Int>().apply { list.indexOf(cur).takeIf { it >= 0 }?.let { add(it) } }
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(8))
+        }
+        val title = TextView(this).apply {
+            textSize = 20f; setTextColor(getColor(R.color.text)); typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val bar = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, dp(10))
+        }
+        val go = android.widget.Button(this, null, 0, R.style.PrimaryButton).apply { text = "Ver mosaico" }
+        val clear = android.widget.Button(this, null, 0, R.style.GhostButton).apply { text = "Desmarcar todo" }
+        bar.addView(go, android.widget.LinearLayout.LayoutParams(-2, -2))
+        bar.addView(clear, android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
+        val listView = android.widget.ListView(this).apply {
+            choiceMode = android.widget.ListView.CHOICE_MODE_MULTIPLE
+            adapter = android.widget.ArrayAdapter(this@PlayerActivity, android.R.layout.simple_list_item_multiple_choice, list.map { it.name })
+            itemsCanFocus = false
+        }
+        root.addView(title)
+        root.addView(bar)
+        root.addView(listView, android.widget.LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.6).toInt()))
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this).setView(root).create()
+        fun refresh() {
+            title.text = "Mosaico  ·  ${chosen.size} de 4 elegidos"
+            go.isEnabled = chosen.size >= 2
+            go.alpha = if (go.isEnabled) 1f else 0.5f
+        }
+        fun launch() {
+            if (chosen.size < 2) { toast("Elegí al menos 2 canales"); return }
+            dialog.dismiss()
+            stopPip()
+            MosaicActivity.open(this, chosen.map { list[it] }, list)
+            finish()
+        }
+        chosen.forEach { listView.setItemChecked(it, true) }
+        listView.setOnItemClickListener { _, _, i, _ ->
+            if (i in chosen) chosen.remove(i)
+            else if (chosen.size >= 4) { listView.setItemChecked(i, false); toast("Máximo 4 canales"); return@setOnItemClickListener }
+            else chosen.add(i)
+            listView.setItemChecked(i, i in chosen)
+            refresh()
+            if (chosen.size == 4) listView.postDelayed({ if (dialog.isShowing) launch() }, 400)   // con 4, se abre solo
+        }
+        // Desde cualquier canal de la lista, izquierda o derecha lleva al botón "Ver mosaico"
+        listView.setOnKeyListener { _, code, ev ->
+            if (ev.action == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                go.requestFocus(); true
+            } else false
+        }
+        go.setOnClickListener { launch() }
+        clear.setOnClickListener {
+            chosen.toList().forEach { listView.setItemChecked(it, false) }
+            chosen.clear(); refresh(); listView.requestFocus()
+        }
+        go.nextFocusDownId = View.generateViewId().also { listView.id = it }
+        clear.nextFocusDownId = listView.id
+        refresh()
         dialog.show()
+        dialog.window?.setLayout(dp(520).coerceAtMost(resources.displayMetrics.widthPixels - dp(24)), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        list.indexOf(cur).takeIf { it >= 0 }?.let { listView.setSelection(it) }
+        listView.requestFocus()
+        if (list.size > 8) toast("Marcá los canales con OK. Con izquierda o derecha vas a \"Ver mosaico\"")
     }
 
     // ---------- Opciones: audio, subtítulos, imagen, apagado ----------
