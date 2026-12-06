@@ -134,7 +134,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         findViewById<View>(R.id.lv_list).setOnClickListener { liveControls.visibility = View.GONE; showList() }
         findViewById<View>(R.id.lv_prev).setOnClickListener { previousChannel(); poke() }
         findViewById<View>(R.id.lv_pip).setOnClickListener {
-            if (pipEntry != null) { stopPip(); poke() }
+            if (pipEntry != null) pipMenu()
             else { pickingPip = true; liveControls.visibility = View.GONE; showList()
                 toast("Elegí el segundo canal") }
         }
@@ -559,6 +559,8 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         findViewById<TextView>(R.id.pip_name).text = e.name
         pipFrame.visibility = View.VISIBLE
         findViewById<View>(R.id.lv_swap).visibility = View.VISIBLE
+        findViewById<android.widget.Button>(R.id.lv_pip).text = "2 canales"
+        findViewById<View>(R.id.lv_pip).layoutParams = findViewById<View>(R.id.lv_pip).layoutParams.apply { width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT }
     }
 
     private fun stopPip() {
@@ -569,7 +571,47 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             pipView.player = null
             pipFrame.visibility = View.GONE
             findViewById<View>(R.id.lv_swap).visibility = View.GONE
+            findViewById<android.widget.Button>(R.id.lv_pip).text = ""
+            findViewById<View>(R.id.lv_pip).layoutParams = findViewById<View>(R.id.lv_pip).layoutParams.apply { width = (48 * resources.displayMetrics.density).toInt() }
         }
+    }
+
+    /** Opciones con dos canales en pantalla. */
+    private fun pipMenu() {
+        val small = pipEntry ?: return
+        val big = current ?: return
+        val lives = PlayerQueue.items.filter { it.isLive }
+        val opts = listOf<Pair<String, () -> Unit>>(
+            "Intercambiar (${small.name} pasa a grande)" to { swapPip() },
+            "Cambiar el canal chico (${small.name})" to {
+                pickChannel(this, "Canal para la ventana chica", lives, small, setOf(big, small)) { startPip(it) }
+            },
+            "Cambiar el canal grande (${big.name})" to {
+                pickChannel(this, "Canal para la pantalla grande", lives, big, setOf(big, small)) { e ->
+                    val i = PlayerQueue.items.indexOf(e)
+                    if (i >= 0) switchTo(i) else playEntry(e, PlayerQueue.items)
+                }
+            },
+            "Mover la ventana chica" to { movePip() },
+            "Cerrar el segundo canal" to { stopPip() },
+        )
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setCustomTitle(menuTitle(this, "Dos canales", "Grande: ${big.name}  ·  Chico: ${small.name}"))
+            .setItems(opts.map { it.first }.toTypedArray()) { _, w -> opts[w].second() }
+            .show()
+    }
+
+    private var pipCorner = 0
+    private fun movePip() {
+        pipCorner = (pipCorner + 1) % 4
+        val lp = pipFrame.layoutParams as android.widget.FrameLayout.LayoutParams
+        lp.gravity = when (pipCorner) {
+            0 -> android.view.Gravity.TOP or android.view.Gravity.END
+            1 -> android.view.Gravity.BOTTOM or android.view.Gravity.END
+            2 -> android.view.Gravity.BOTTOM or android.view.Gravity.START
+            else -> android.view.Gravity.TOP or android.view.Gravity.START
+        }
+        pipFrame.layoutParams = lp
     }
 
     /** El chico pasa a ser el grande y viceversa. */
@@ -728,9 +770,8 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         }
         if (current?.isLive == true) opts += "Mosaico de 4 canales" to { chooseMosaic() }
         if (current?.isLive == true) {
-            opts += (if (pipEntry != null) "Cerrar el segundo canal" else "Ver dos canales a la vez") to {
-                if (pipEntry != null) stopPip() else { pickingPip = true; liveControls.visibility = View.GONE; showList(); toast("Elegí el segundo canal") }
-            }
+            if (pipEntry != null) opts += "Dos canales: intercambiar, cambiar o cerrar" to { pipMenu() }
+            else opts += "Ver dos canales a la vez" to { pickingPip = true; liveControls.visibility = View.GONE; showList(); toast("Elegí el segundo canal") }
         }
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setCustomTitle(menuTitle(this, "Opciones", current?.title))

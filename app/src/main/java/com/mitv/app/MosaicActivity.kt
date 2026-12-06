@@ -55,12 +55,12 @@ class MosaicActivity : BaseActivity() {
             views[i].useController = false
             c.setOnFocusChangeListener { _, has -> if (has) setAudio(i) }
             c.setOnClickListener {
-                // En el celular: el primer toque da el sonido; el segundo, pantalla completa
-                if (c.isInTouchMode && audioSlot != i) setAudio(i) else full(i)
+                // En el celular: el primer toque da el sonido; el segundo abre el menú del cuadro
+                if (c.isInTouchMode && audioSlot != i) setAudio(i) else menu(i)
             }
             c.setOnLongClickListener { choose(i); true }
         }
-        Toast.makeText(this, "OK: pantalla completa  ·  Mantener OK: cambiar canal", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "OK en un cuadro: cambiar canal, intercambiar o pantalla completa", Toast.LENGTH_LONG).show()
     }
 
     override fun onStart() {
@@ -111,6 +111,37 @@ class MosaicActivity : BaseActivity() {
         cells.forEachIndexed { k, c -> c.isActivated = k == i }
     }
 
+    /** Menú del cuadro: cambiar canal, intercambiar con otro cuadro, pantalla completa, quitar. */
+    private fun menu(i: Int) {
+        val e = slots[i] ?: return choose(i)
+        val opts = mutableListOf<Pair<String, () -> Unit>>()
+        opts += "Cambiar el canal de este cuadro" to { choose(i) }
+        val others = (0 until 4).filter { it != i }
+        opts += "Intercambiar con otro cuadro" to { swapWith(i, others) }
+        opts += "Ver a pantalla completa" to { full(i) }
+        if (slots.count { it != null } > 1) opts += "Quitar del mosaico" to {
+            slots[i] = null; start(i)
+            val next = (0 until 4).firstOrNull { slots[it] != null } ?: 0
+            setAudio(next); cells[next].requestFocus()
+        }
+        AlertDialog.Builder(this)
+            .setCustomTitle(menuTitle(this, e.name, "Cuadro ${i + 1} de 4"))
+            .setItems(opts.map { it.first }.toTypedArray()) { _, w -> opts[w].second() }
+            .show()
+    }
+
+    private val corner = listOf("arriba a la izquierda", "arriba a la derecha", "abajo a la izquierda", "abajo a la derecha")
+
+    private fun swapWith(i: Int, others: List<Int>) {
+        AlertDialog.Builder(this).setTitle("Intercambiar con…")
+            .setItems(others.map { "Cuadro ${corner[it]}: " + (slots[it]?.name ?: "vacío") }.toTypedArray()) { _, w ->
+                val j = others[w]
+                val a = slots[i]; slots[i] = slots[j]; slots[j] = a
+                start(i); start(j)
+                setAudio(j); cells[j].requestFocus()
+            }.show()
+    }
+
     private fun full(i: Int) {
         val e = slots[i] ?: return choose(i)
         Launcher.play(this, e, pool.ifEmpty { slots.filterNotNull() }, 0)
@@ -119,13 +150,12 @@ class MosaicActivity : BaseActivity() {
 
     private fun choose(i: Int) {
         val list = pool.ifEmpty { Library.visibleLive(this) }
-        if (list.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Canal para este cuadro")
-            .setItems(list.map { it.name }.toTypedArray()) { _, w ->
-                slots[i] = list[w]
-                start(i)
-                setAudio(i)
-            }.show()
+        pickChannel(this, "Canal para el cuadro ${corner[i]}", list, slots[i], slots.filterNotNull().toSet()) { e ->
+            slots[i] = e
+            start(i)
+            setAudio(i)
+            cells[i].requestFocus()
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

@@ -32,3 +32,21 @@ fun menuTitle(ctx: Context, title: String, subtitle: String?): TextView {
         setPadding(pad, pad, pad, pad / 2)
     }
 }
+
+
+/** Lista de canales para elegir uno; arranca posicionada en [selected] y marca los de [marked]. */
+fun pickChannel(
+    act: android.app.Activity, title: String, list: List<MediaEntry>, selected: MediaEntry?,
+    marked: Set<MediaEntry> = emptySet(), onPick: (MediaEntry) -> Unit,
+) {
+    if (list.isEmpty()) return
+    val names = list.map { (if (it in marked) "▣  " else "     ") + it.name }
+    val start = list.indexOf(selected).coerceAtLeast(0)
+    val d = androidx.appcompat.app.AlertDialog.Builder(act)
+        .setCustomTitle(menuTitle(act, title, if (marked.isNotEmpty()) "▣ = ya está en pantalla" else null))
+        .setSingleChoiceItems(names.toTypedArray(), start) { dlg, i -> dlg.dismiss(); onPick(list[i]) }
+        .setNegativeButton("Cancelar", null)
+        .create()
+    d.setOnShowListener { d.listView.setSelection(start); d.listView.requestFocus() }
+    d.show()
+}
