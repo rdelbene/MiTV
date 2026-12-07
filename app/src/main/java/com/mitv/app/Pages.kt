@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -395,6 +396,11 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
     private val f = TileFactory(act) { current?.let { showSection(it, soft = true) } }
     private var sections: List<Section> = emptyList()
     private var current: Section? = null
+    private val counter = TextView(act).apply {
+        setTextColor(act.getColor(R.color.text_dim))
+        textSize = 16f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+    }
 
     init {
         categories.layoutManager = LinearLayoutManager(
@@ -403,7 +409,43 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         categories.adapter = sectionAdapter
         grid.layoutManager = GridLayoutManager(act, posterSpans(view, if (portrait) 24 else 270))
         grid.adapter = tiles
+        // Contador "500 / 939" al lado del título
+        (title.parent as? ViewGroup)?.let { parent ->
+            val i = parent.indexOfChild(title)
+            parent.removeView(title)
+            val row = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = title.layoutParams.let { ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (it is ViewGroup.MarginLayoutParams) setMargins(it.leftMargin, it.topMargin, it.rightMargin + (16 * act.resources.displayMetrics.density).toInt(), it.bottomMargin) } }
+            }
+            row.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(counter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            parent.addView(row, i)
+        }
+        // En la tele: posición de la tarjeta marcada
+        grid.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
+            val item = now?.let { grid.findContainingItemView(it) } ?: return@addOnGlobalFocusChangeListener
+            val pos = grid.getChildAdapterPosition(item)
+            if (pos >= 0) showCount(pos + 1)
+        }
+        // En el celular: la última que se ve al deslizar
+        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (!rv.isInTouchMode) return
+                val lm = rv.layoutManager as GridLayoutManager
+                val last = lm.findLastVisibleItemPosition()
+                if (last >= 0) showCount(last + 1)
+            }
+        })
     }
+
+    private fun showCount(pos: Int) {
+        val total = tiles.itemCount
+        counter.text = if (total > 0) "${pos.coerceIn(1, total)} / $total" else ""
+    }
+
+    /** Orden alfabético sin importar mayúsculas, acentos ni signos del principio. */
+    private fun sortKey(name: String) = Text.norm(name).trimStart { !it.isLetterOrDigit() }
 
     override fun onShow() { if (sections.isEmpty()) build() else current?.let { showSection(it, soft = true) } }
     override fun refresh(changed: Boolean) { if (changed || sections.isEmpty()) build() else current?.let { showSection(it, soft = true) } }
@@ -455,11 +497,11 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         if (series) {
             val all = shows()
             val chosen = when {
-                s.id == "fav" -> all.filter { UserData.isFav(act, it.key) }
+                s.id == "fav" -> all.filter { UserData.isFav(act, it.key) }.sortedBy { sortKey(it.name) }
                 s.id == "continue" -> UserData.continueWatching(act)
                     .filter { it.kind == Kind.SERIES }.mapNotNull { Library.showOf(it) }.distinct()
-                s.id == "all" -> all
-                s.id.startsWith("cat:") -> all.filter { it.category == s.id.removePrefix("cat:") }
+                s.id == "all" -> all.sortedBy { sortKey(it.name) }
+                s.id.startsWith("cat:") -> all.filter { it.category == s.id.removePrefix("cat:") }.sortedBy { sortKey(it.name) }
                 else -> emptyList()
             }
             result = chosen.map { f.show(it) }
@@ -468,10 +510,10 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         } else {
             val all = movies()
             result = when {
-                s.id == "fav" -> UserData.favorites(act, all).map { f.movie(it) }
+                s.id == "fav" -> UserData.favorites(act, all).sortedBy { sortKey(it.name) }.map { f.movie(it) }
                 s.id == "continue" -> UserData.continueWatching(act).filter { it.kind == Kind.MOVIE }.map { f.continueTile(it) }
-                s.id == "all" -> all.map { f.movie(it) }
-                s.id.startsWith("cat:") -> all.filter { it.group == s.id.removePrefix("cat:") }.map { f.movie(it) }
+                s.id == "all" -> all.sortedBy { sortKey(it.name) }.map { f.movie(it) }
+                s.id.startsWith("cat:") -> all.filter { it.group == s.id.removePrefix("cat:") }.sortedBy { sortKey(it.name) }.map { f.movie(it) }
                 else -> emptyList()
             }
             if (all.isEmpty()) emptyMsg = "No hay películas cargadas.\n\nAgregá \"Películas y series clásicas (Internet Archive)\" en Mi MiTV → Mis listas → Listas sugeridas."
@@ -479,6 +521,8 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         }
         if (Library.errors.isNotEmpty() && result.isEmpty()) emptyMsg += "\n\nNo se pudo cargar: " + Library.errors.joinToString("\n")
         if (same) tiles.update(result) else tiles.submit(result)
+        if (!same) showCount(1)
+        if (result.isEmpty()) counter.text = ""
         empty.text = if (emptyMsg.isEmpty() && result.isEmpty()) "Nada por acá todavía." else emptyMsg
         empty.visibility = if (result.isEmpty()) View.VISIBLE else View.GONE
     }
