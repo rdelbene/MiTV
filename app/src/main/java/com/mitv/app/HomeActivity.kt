@@ -129,8 +129,20 @@ class HomeActivity : BaseActivity() {
     }
 
     fun importBackup() {
-        try { pickBackup.launch(arrayOf("application/json", "text/*", "*/*")) }
-        catch (_: Exception) { Toast.makeText(this, "Este equipo no tiene explorador de archivos", Toast.LENGTH_LONG).show() }
+        val own = {
+            LocalFiles.browse(this, "Restaurar configuración", LocalFiles.BACKUP_EXT) { f ->
+                lifecycleScope.launch {
+                    val msg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { Backup.restore(this@HomeActivity, f.readText()) }.getOrElse { it.message ?: "Error al restaurar" }
+                    }
+                    Toast.makeText(this@HomeActivity, msg, Toast.LENGTH_LONG).show()
+                    Library.load(this@HomeActivity, force = true)
+                    pages.forEach { it?.refresh(true) }
+                }
+            }
+        }
+        if (!LocalFiles.systemPickerAvailable(this)) { own(); return }
+        try { pickBackup.launch(arrayOf("application/json", "text/*", "*/*")) } catch (_: Exception) { own() }
     }
 
     fun exportBackup() {

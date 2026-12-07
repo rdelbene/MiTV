@@ -48,13 +48,7 @@ class PlaylistsActivity : BaseActivity() {
         findViewById<Button>(R.id.btn_presets).setOnClickListener { presetsDialog() }
         findViewById<Button>(R.id.btn_epg).setOnClickListener { epgDialog() }
         findViewById<Button>(R.id.btn_xtream).setOnClickListener { xtreamDialog() }
-        findViewById<Button>(R.id.btn_import).setOnClickListener {
-            try {
-                pickFile.launch(arrayOf("*/*"))
-            } catch (_: ActivityNotFoundException) {
-                toast("Este equipo no tiene explorador de archivos. Usá la carga desde el celular (arriba).")
-            }
-        }
+        findViewById<Button>(R.id.btn_import).setOnClickListener { importFile() }
         refresh()
     }
 
@@ -228,6 +222,48 @@ class PlaylistsActivity : BaseActivity() {
     }
 
     // ---------- Importar archivo ----------
+
+    private var waitingAccess = false
+
+    /** En la tele: explorador propio (carpetas y pendrives). En el celular: también el selector del sistema. */
+    private fun importFile() {
+        val own = {
+            waitingAccess = !LocalFiles.hasAccess(this)
+            LocalFiles.browse(this, "Importar lista", LocalFiles.PLAYLIST_EXT) { importFromFile(it) }
+        }
+        if (!LocalFiles.systemPickerAvailable(this)) { own(); return }
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Importar lista")
+            .setItems(arrayOf("Buscar en las carpetas de este equipo o un USB", "Usar el selector de archivos del sistema")) { _, w ->
+                if (w == 0) own()
+                else try { pickFile.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { own() }
+            }.show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Volviendo de dar el permiso: seguir con la búsqueda
+        if (waitingAccess && LocalFiles.hasAccess(this)) {
+            waitingAccess = false
+            LocalFiles.browse(this, "Importar lista", LocalFiles.PLAYLIST_EXT) { importFromFile(it) }
+        }
+    }
+
+    private fun importFromFile(f: java.io.File) {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (f.length() > 50L * 1024 * 1024) error("El archivo es demasiado grande")
+                    val text = f.readText()
+                    val count = M3uParser.parse(text).entries.size
+                    if (count == 0) error("El archivo no parece una lista M3U válida")
+                    Sources.addContent(this@PlaylistsActivity, f.nameWithoutExtension, text)
+                    count
+                }
+            }
+            result.onSuccess { toast("Importada \"${f.nameWithoutExtension}\" ($it títulos). Se carga al volver al inicio."); refresh() }
+                .onFailure { toast(if (it is SecurityException) "Sin permiso para leer ese archivo" else it.message ?: "Error al importar") }
+        }
+    }
 
     private fun importFromUri(uri: Uri) {
         lifecycleScope.launch {
