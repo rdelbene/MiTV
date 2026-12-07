@@ -86,6 +86,7 @@ object Backup {
         UserData.resetCache()
         Parental.resetCache()
         ChannelPrefs.resetCache()
+        Cameras.reset()
         val lists = Sources.getPlaylists(app).size
         val favs = app.getSharedPreferences("mitv_user", Context.MODE_PRIVATE).getStringSet("favorites", emptySet())?.size ?: 0
         return "Copia restaurada: $lists listas y $favs favoritos."

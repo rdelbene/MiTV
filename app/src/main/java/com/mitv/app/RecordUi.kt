@@ -50,6 +50,10 @@ object RecordUi {
     }
 
     fun recordLive(act: AppCompatActivity, e: MediaEntry) {
+        if (Cameras.isCamera(e.url)) {
+            Toast.makeText(act, "Las cámaras no se pueden grabar desde MiTV: usá la grabación de la app Tapo (tarjeta SD o Tapo Care).", Toast.LENGTH_LONG).show()
+            return
+        }
         val now = Epg.nowNext(e).first
         val nowMs = System.currentTimeMillis()
         val opts = mutableListOf<Pair<String, Long>>()

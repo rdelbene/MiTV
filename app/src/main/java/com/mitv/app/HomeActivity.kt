@@ -462,6 +462,7 @@ class HomeActivity : BaseActivity() {
 
     /** Refresca todas las pestañas (favoritos, control parental…). */
     fun refreshAll() = pages.forEach { it?.refresh(false) }
+    fun refreshHard() = pages.forEach { it?.refresh(true) }
 
     fun openTab(i: Int, category: String? = null) {
         showTab(i)

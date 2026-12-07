@@ -93,6 +93,10 @@ class HomePage(act: HomeActivity) : Page(act) {
         val fy = fyMovies.take(10).map { f.movie(it) } + fyShows.take(8).map { f.show(it) }
         if (fy.isNotEmpty()) rows += Row.Shelf("Para vos", fy.shuffled(Random(day + 7)), R.drawable.ic_heart)
 
+        val cams = live.filter { it.group == Cameras.GROUP }
+        if (cams.isNotEmpty()) rows += Row.Shelf("Mis cámaras", cams.map { f.channel(it, cams) } +
+            (if (cams.size >= 2) listOf(f.more("Ver todas a la vez") { Cameras.mosaic(act) }) else emptyList()), R.drawable.ic_camera)
+
         val recent = UserData.recentChannels(ctx).filter { !Parental.isHidden(ctx, it.group) }
         if (recent.isNotEmpty()) rows += Row.Shelf("Canales recientes", recent.map { f.channel(it, recent) }, R.drawable.ic_history)
 
@@ -104,7 +108,7 @@ class HomePage(act: HomeActivity) : Page(act) {
         if (favShows.isNotEmpty()) rows += Row.Shelf("Series favoritas", favShows.map { f.show(it) }, R.drawable.ic_star)
 
         // Algunas categorías de cada tipo
-        Library.groups(live).entries.take(2).forEach { (g, ch) ->
+        Library.groups(live.filter { it.group != Cameras.GROUP }).entries.take(2).forEach { (g, ch) ->
             rows += Row.Shelf(g, ch.take(20).map { f.channel(it, ch) } +
                 f.more("Ver todos los canales") { act.openTab(1) }, R.drawable.ic_live)
         }
@@ -499,6 +503,7 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         view.findViewById<Button>(R.id.pf_search).setOnClickListener { TileFactory.startSearch(act) }
         view.findViewById<Button>(R.id.pf_tmdb).setOnClickListener { tmdbDialog() }
         view.findViewById<Button>(R.id.pf_health).setOnClickListener { healthMenu() }
+        view.findViewById<Button>(R.id.pf_cameras).setOnClickListener { Cameras.menu(act) }
         view.findViewById<Button>(R.id.pf_backup).setOnClickListener { backupMenu() }
         view.findViewById<Button>(R.id.pf_look).setOnClickListener { lookMenu() }
     }

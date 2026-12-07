@@ -251,7 +251,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         if (e.isLive) UserData.addRecentChannel(this, e) else UserData.addHistory(this, e)
         playerView.useController = !e.isLive
         if (e.isLive) playerView.hideController()
-        p.setMediaItem(builder.build(), startPos)
+        Cameras.setMedia(p, builder.build(), startPos)
         p.prepare()
         p.playWhenReady = true
         playerView.requestFocus()
@@ -551,7 +551,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             }
         })
         pipView.player = p
-        p.setMediaItem(itemBuilder(e, e.urls[Health.bestIndex(e)]).build())
+        Cameras.setMedia(p, itemBuilder(e, Cameras.light(e.urls[Health.bestIndex(e)])).build())
         p.prepare()
         p.playWhenReady = true
         pipPlayer = p

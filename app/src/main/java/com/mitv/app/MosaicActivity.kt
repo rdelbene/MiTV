@@ -95,10 +95,10 @@ class MosaicActivity : BaseActivity() {
             }
         })
         views[i].player = p
-        val url = e.urls[Health.bestIndex(e)]
+        val url = Cameras.light(e.urls[Health.bestIndex(e)])
         val b = MediaItem.Builder().setUri(url)
         if ("m3u8" in url.lowercase()) b.setMimeType(MimeTypes.APPLICATION_M3U8)
-        p.setMediaItem(b.build())
+        Cameras.setMedia(p, b.build())
         p.prepare()
         p.playWhenReady = true
         players[i] = p

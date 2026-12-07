@@ -85,4 +85,5 @@
     <string name="skip_intro">Saltar intro</string>
     <string name="lv_mosaic">Mosaico de 4 canales</string>
     <string name="lv_swap_short">Intercambiar</string>
+    <string name="pf_cameras">Cámaras</string>
 </resources>
