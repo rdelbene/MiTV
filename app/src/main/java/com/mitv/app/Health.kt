@@ -22,6 +22,11 @@ object Health {
     private const val KEY_STATUS = "status"
     private const val KEY_LAST = "last_run"
     private const val KEY_HIDE = "hide_dead"
+    private const val KEY_HIDE_VOD = "hide_dead_vod"
+
+    /** Qué revisar. */
+    enum class Scope(val label: String) { LIVE("canales"), VOD("películas y series") }
+    @Volatile var scope = Scope.LIVE; private set
     private const val DAY = 24 * 3_600_000L
 
     /** url → true (anda) / false (caída) */
@@ -59,6 +64,9 @@ object Health {
         pool?.shutdownNow()
     }
 
+    fun hideDeadVod(ctx: Context) = prefs(ctx).getBoolean(KEY_HIDE_VOD, false)
+    fun setHideDeadVod(ctx: Context, hide: Boolean) = prefs(ctx).edit().putBoolean(KEY_HIDE_VOD, hide).apply()
+
     fun hideDead(ctx: Context) = prefs(ctx).getBoolean(KEY_HIDE, false)
     fun setHideDead(ctx: Context, hide: Boolean) = prefs(ctx).edit().putBoolean(KEY_HIDE, hide).apply()
 
@@ -80,9 +88,27 @@ object Health {
         prefs(ctx).edit().putString(KEY_STATUS, o.toString()).putLong(KEY_LAST, System.currentTimeMillis()).apply()
     }
 
-    /** Caído = se revisó y ninguna de sus señales anda. */
+    /** Se puede probar directo (las de Internet Archive y Xtream se resuelven al reproducir). */
+    private fun probeable(url: String) = url.startsWith("http")
+
+    /** Caído = se revisó y ninguna de sus señales anda (canal, película o episodio). */
     fun isDead(e: MediaEntry): Boolean =
-        e.isLive && e.urls.all { status[it] == false }
+        e.urls.any { probeable(it) } && e.urls.filter { probeable(it) }.all { status[it] == false }
+
+    /** Episodios sin señal de una serie. */
+    fun deadEpisodes(s: Show): Int = s.episodes.count { isDead(it) }
+
+    /** Serie caída = se revisaron sus episodios y no anda ninguno. */
+    fun isDead(s: Show): Boolean {
+        val eps = s.episodes.filter { it.urls.any { u -> probeable(u) } }
+        return eps.isNotEmpty() && eps.all { isDead(it) }
+    }
+
+    fun filterMovies(ctx: Context, list: List<MediaEntry>): List<MediaEntry> =
+        if (hideDeadVod(ctx)) list.filter { !isDead(it) } else list
+
+    fun filterShows(ctx: Context, list: List<Show>): List<Show> =
+        if (hideDeadVod(ctx)) list.filter { !isDead(it) } else list
 
     /** La primera señal que anda (para empezar por ahí). */
     fun bestIndex(e: MediaEntry): Int =
@@ -96,6 +122,17 @@ object Health {
         return "$dead de ${live.size} canales sin señal"
     }
 
+    /** "12 de 340 películas y 3 de 80 series sin señal" (sólo lo ya revisado). */
+    fun vodSummary(): String {
+        val movies = Library.movies.filter { m -> m.urls.any { status.containsKey(it) } }
+        val shows = Library.shows.filter { s -> s.episodes.any { e -> e.urls.any { status.containsKey(it) } } }
+        if (movies.isEmpty() && shows.isEmpty()) return ""
+        return "${movies.count { isDead(it) }} de ${movies.size} películas y ${shows.count { isDead(it) }} de ${shows.size} series sin señal"
+    }
+
+    /** Cuántas películas y episodios faltan revisar. */
+    fun vodPending(): Int = Library.vod.count { e -> e.urls.any { probeable(it) && !status.containsKey(it) } }
+
     fun filter(ctx: Context, list: List<MediaEntry>): List<MediaEntry> =
         if (hideDead(ctx)) list.filter { !isDead(it) } else list
 
@@ -107,12 +144,17 @@ object Health {
         if (System.currentTimeMillis() - last > DAY) checkAll(ctx)
     }
 
-    fun checkAll(ctx: Context) {
+    fun checkAll(ctx: Context, what: Scope = Scope.LIVE) {
         val app = ctx.applicationContext
         ensureLoaded(app)
-        val channels = Library.live
-        val urls = channels.flatMap { it.urls }.filter { it.startsWith("http") }.distinct()
+        val urls = when (what) {
+            Scope.LIVE -> Library.live.flatMap { it.urls }.filter { probeable(it) }.distinct()
+            // Películas y episodios: primero lo que nunca se revisó, así cada pasada avanza
+            Scope.VOD -> Library.vod.flatMap { it.urls }.filter { probeable(it) }.distinct()
+                .sortedBy { if (status.containsKey(it)) 1 else 0 }
+        }
         if (urls.isEmpty() || !running.compareAndSet(false, true)) return
+        scope = what
         total = urls.size
         checked = 0
         cancelled = false
@@ -125,7 +167,7 @@ object Health {
                 urls.forEach { url ->
                     pool.execute {
                         if (cancelled || System.currentTimeMillis() > deadline) return@execute
-                        status[url] = probe(url)
+                        status[url] = probe(url, vod = what == Scope.VOD)
                         val n = count.incrementAndGet()
                         checked = n
                         if (n % 25 == 0) notifyChanged()
@@ -150,13 +192,16 @@ object Health {
     fun probeNow(c: okhttp3.OkHttpClient, url: String): Boolean =
         probe(url, c).also { status[url] = it }
 
-    private fun probe(url: String, c: okhttp3.OkHttpClient = client): Boolean = try {
+    private fun probe(url: String, c: okhttp3.OkHttpClient = client, vod: Boolean = false): Boolean = try {
         val req = Request.Builder().url(url)
             .header("User-Agent", "MiTV (Android TV)")
             .header("Range", "bytes=0-4095")
             .build()
         c.newCall(req).execute().use { r ->
             if (!r.isSuccessful) return@use false
+            // Una película que responde con una página web (aviso de "archivo borrado", login…) no anda
+            val type = r.header("Content-Type").orEmpty().lowercase()
+            if (vod && "text/html" in type) return@use false
             val buf = ByteArray(4096)
             val n = r.body?.byteStream()?.read(buf) ?: -1
             when {

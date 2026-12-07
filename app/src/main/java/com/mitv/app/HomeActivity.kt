@@ -292,7 +292,7 @@ class HomeActivity : BaseActivity() {
     private fun updateTaskIndicator() {
         val text = when {
             Library.refreshing -> "Actualizando listas"
-            Health.isRunning -> "Revisando ${Health.checked}/${Health.total}"
+            Health.isRunning -> (if (Health.scope == Health.Scope.VOD) "Revisando pelis/series " else "Revisando canales ") + "${Health.checked}/${Health.total}"
             AltFinder.isRunning -> "Buscando señales"
             else -> null
         }

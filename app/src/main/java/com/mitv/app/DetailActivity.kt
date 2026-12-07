@@ -167,7 +167,7 @@ class DetailActivity : BaseActivity() {
         related.visibility = View.VISIBLE
         val f = TileFactory(this) { bind() }
         relatedAdapter.submit(
-            Parental.visible(this, Library.movies).filter { it.group == e.group && it.key != e.key }
+            Health.filterMovies(this, Parental.visible(this, Library.movies)).filter { it.group == e.group && it.key != e.key }
                 .take(20).map { f.movie(it) }
         )
     }
@@ -286,7 +286,9 @@ class EpisodeAdapter(
         h.num.text = (Show.episode(e) ?: (position + 1)).toString()
         h.name.text = Show.episodeLabel(e, showName)
         val p = UserData.getProgress(ctx, e.url)
-        h.state.text = p?.let { "Quedaste en ${Text.time(it.pos)}" } ?: ""
+        val dead = Health.isDead(e)
+        h.state.text = if (dead) "Sin señal" else p?.let { "Quedaste en ${Text.time(it.pos)}" } ?: ""
+        h.itemView.alpha = if (dead) 0.5f else 1f
         h.bar.visibility = if (p == null) View.GONE else View.VISIBLE
         h.bar.progress = p?.percent ?: 0
         h.itemView.setOnClickListener { onClick(e, queue) }

@@ -27,6 +27,8 @@ class Tile(
     val style: TileStyle,
     /** null = no es un canal; "rec" grabando; "paused" grabación en pausa. */
     val rec: String? = null,
+    /** Sin señal en la última revisión: se ve atenuada. */
+    val dead: Boolean = false,
     val onClick: () -> Unit,
     val onLongClick: (() -> Unit)? = null,
 )
@@ -123,6 +125,7 @@ class TileAdapter : RecyclerView.Adapter<TileAdapter.VH>() {
             it.progress = t.progress ?: 0
         }
         holder.badge?.visibility = if (t.badge.isNullOrBlank()) View.GONE else View.VISIBLE
+        holder.itemView.alpha = if (t.dead) 0.45f else 1f
         holder.rec?.let {
             it.visibility = if (t.rec == null) View.GONE else View.VISIBLE
             it.text = if (t.rec == "paused") "❚❚ REC" else "● REC"
@@ -292,6 +295,7 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
         return Tile(
             title = e.name,
             subtitle = if (dead) "Sin señal" else now?.title ?: e.group,
+            dead = dead,
             image = e.logo,
             progress = now?.progress(),
             badge = if (UserData.isFav(act, e.key)) "fav" else null,
@@ -305,9 +309,11 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
     fun movie(e: MediaEntry): Tile {
         val p = UserData.getProgress(act, e.url)
         val m = Meta.get(e.key)
+        val dead = Health.isDead(e)
         return Tile(
             title = e.name.substringBefore(" · "),
-            subtitle = m?.line() ?: e.name.substringAfter(" · ", "").ifEmpty { null },
+            subtitle = if (dead) "Sin señal" else m?.line() ?: e.name.substringAfter(" · ", "").ifEmpty { null },
+            dead = dead,
             image = m?.poster ?: e.logo,
             progress = p?.percent,
             badge = if (UserData.isFav(act, e.key)) "fav" else null,
@@ -319,7 +325,12 @@ class TileFactory(private val act: AppCompatActivity, private val onChanged: () 
 
     fun show(s: Show): Tile = Tile(
         title = s.name,
-        subtitle = Meta.get(s.key)?.line() ?: "${s.episodes.size} episodios",
+        subtitle = when {
+            Health.isDead(s) -> "Sin señal"
+            Health.deadEpisodes(s) > 0 -> "${Health.deadEpisodes(s)} de ${s.episodes.size} episodios sin señal"
+            else -> Meta.get(s.key)?.line() ?: "${s.episodes.size} episodios"
+        },
+        dead = Health.isDead(s),
         image = Meta.get(s.key)?.poster ?: s.logo,
         badge = if (UserData.isFav(act, s.key)) "fav" else null,
         style = TileStyle.POSTER,

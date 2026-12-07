@@ -64,8 +64,8 @@ class HomePage(act: HomeActivity) : Page(act) {
     private fun build(soft: Boolean = false) {
         val ctx = act
         val live = Library.visibleLive(ctx)
-        val movies = Parental.visible(ctx, Library.movies)
-        val shows = Library.shows.filter { !Parental.isHidden(ctx, it.category) }
+        val movies = Health.filterMovies(ctx, Parental.visible(ctx, Library.movies))
+        val shows = Health.filterShows(ctx, Library.shows.filter { !Parental.isHidden(ctx, it.category) })
         val rows = mutableListOf<Row>()
 
         // Mientras cargan las listas: tarjetas "esqueleto"
@@ -418,8 +418,8 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
         }
     }
 
-    private fun movies() = Parental.visible(act, Library.movies)
-    private fun shows() = Library.shows.filter { !Parental.isHidden(act, it.category) }
+    private fun movies() = Health.filterMovies(act, Parental.visible(act, Library.movies))
+    private fun shows() = Health.filterShows(act, Library.shows.filter { !Parental.isHidden(act, it.category) })
 
     private fun build() {
         val list = mutableListOf<Section>()
@@ -535,8 +535,12 @@ class ProfilePage(act: HomeActivity) : Page(act) {
 
     private fun healthMenu() {
         val deadCount = Library.live.count { Health.isDead(it) }
+        val pending = Health.vodPending()
         val opts = arrayOf(
-            if (Health.isRunning) "Detener la revisión (${Health.checked} de ${Health.total})" else "Revisar todos los canales ahora",
+            if (Health.isRunning) "Detener la revisión de ${Health.scope.label} (${Health.checked} de ${Health.total})" else "Revisar todos los canales ahora",
+            if (Health.isRunning) "(esperá a que termine la revisión en curso)" else
+                "Revisar películas y series (máx. 5 min" + (if (pending > 0) " · faltan $pending" else "") + ")",
+            "Ocultar películas y series sin señal: " + if (Health.hideDeadVod(act)) "Sí" else "No",
             if (AltFinder.isRunning) "Detener la búsqueda de señales" else "Buscar señales nuevas para los $deadCount canales caídos (máx. 3 min)",
             "Ocultar canales sin señal: " + if (Health.hideDead(act)) "Sí" else "No",
             "Canales que ocultaste (${ChannelPrefs.hiddenCount(act)})",
@@ -545,10 +549,10 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         AlertDialog.Builder(act)
             .setCustomTitle(
                 menuTitle(
-                    act, "Canales",
-                    (if (act.isTv()) "En el TV la revisión también se hace sola una vez por día."
+                    act, "Canales, películas y series",
+                    (if (act.isTv()) "En el TV los canales se revisan solos una vez por día; películas y series, a pedido."
                     else "En el celular todo es a pedido, para no gastar batería.") +
-                        " Para un canal puntual: mantené apretado el canal."
+                        (Health.vodSummary().takeIf { it.isNotEmpty() }?.let { "\nÚltima revisión: $it." } ?: "")
                 )
             )
             .setItems(opts) { _, w ->
@@ -558,10 +562,15 @@ class ProfilePage(act: HomeActivity) : Page(act) {
                     } else {
                         Health.checkAll(act); toast("Revisando canales en segundo plano…")
                     }
-                    1 -> if (AltFinder.isRunning) { AltFinder.cancel(); toast("Búsqueda detenida") } else findAlternatives()
-                    2 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
-                    3 -> hiddenChannels()
-                    4 -> AlertDialog.Builder(act).setTitle("¿Quitar nombres y números propios?")
+                    1 -> if (!Health.isRunning) {
+                        if (Library.vod.isEmpty()) toast("No hay películas ni series cargadas")
+                        else { Health.checkAll(act, Health.Scope.VOD); toast("Revisando películas y series en segundo plano (máx. 5 min)…") }
+                    }
+                    2 -> { Health.setHideDeadVod(act, !Health.hideDeadVod(act)); act.refreshAll() }
+                    3 -> if (AltFinder.isRunning) { AltFinder.cancel(); toast("Búsqueda detenida") } else findAlternatives()
+                    4 -> { Health.setHideDead(act, !Health.hideDead(act)); act.refreshAll() }
+                    5 -> hiddenChannels()
+                    6 -> AlertDialog.Builder(act).setTitle("¿Quitar nombres y números propios?")
                         .setPositiveButton("Quitar") { _, _ -> ChannelPrefs.clearCustom(act); act.refreshAll() }
                         .setNegativeButton("Cancelar", null).show()
                 }
@@ -588,8 +597,13 @@ class ProfilePage(act: HomeActivity) : Page(act) {
         if (Library.duplicatesRemoved > 0) rows += "Duplicados quitados" to Library.duplicatesRemoved.toString()
         rows += "Guía" to Epg.message.ifEmpty { "sin datos" }
         rows += "Canales caídos" to when {
-            Health.isRunning -> "revisando ${Health.checked} de ${Health.total}…"
+            Health.isRunning && Health.scope == Health.Scope.LIVE -> "revisando ${Health.checked} de ${Health.total}…"
             Health.lastSummary.isNotEmpty() -> Health.lastSummary + if (Health.hideDead(act)) " (ocultos)" else ""
+            else -> "sin revisar"
+        }
+        rows += "Películas y series caídas" to when {
+            Health.isRunning && Health.scope == Health.Scope.VOD -> "revisando ${Health.checked} de ${Health.total}…"
+            Health.vodSummary().isNotEmpty() -> Health.vodSummary() + if (Health.hideDeadVod(act)) " (ocultas)" else ""
             else -> "sin revisar"
         }
         rows += "Pósters" to Meta.status.ifEmpty { if (Meta.tmdbKey(act).isEmpty()) "falta clave TMDB para películas" else "listos" }

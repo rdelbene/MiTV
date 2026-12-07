@@ -299,8 +299,8 @@ object Library {
         val h = UserData.history(ctx)
         val seen = h.map { it.third }.toHashSet() + UserData.continueWatching(ctx).map { it.key }
         val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-        val movies = Parental.visible(ctx, this.movies)
-        val shows = this.shows.filter { !Parental.isHidden(ctx, it.category) }
+        val movies = Health.filterMovies(ctx, Parental.visible(ctx, this.movies))
+        val shows = Health.filterShows(ctx, this.shows.filter { !Parental.isHidden(ctx, it.category) })
         if (h.isEmpty()) {
             val top = movies.filter { (Meta.get(it.key)?.rating ?: 0.0) >= 7 }.shuffled(kotlin.random.Random(day)).take(20)
             return top to shows.filter { (Meta.get(it.key)?.rating ?: 0.0) >= 7.5 }.take(12)
