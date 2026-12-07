@@ -29,6 +29,9 @@
     <!-- Punto rojo: este canal se está grabando -->
     <include layout="@layout/view_rec_badge" />
 
+    <!-- Mover la cámara -->
+    <include layout="@layout/view_ptz" />
+
     <!-- Lista lateral de canales -->
     <LinearLayout
         android:id="@+id/list_panel"

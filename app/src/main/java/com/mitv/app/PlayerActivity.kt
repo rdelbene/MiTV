@@ -85,6 +85,9 @@ class PlayerActivity : BaseActivity(), Remote.Target {
     private var pickingPip = false
     private val leveler = Leveler()
     private lateinit var skipIntro: View
+    private lateinit var ptzPanel: View
+    private var moving = false
+    @Volatile private var ptzBusy = false
     private lateinit var recBadge: TextView
     private lateinit var lvRec: android.widget.Button
     private var recBlink: android.animation.ObjectAnimator? = null
@@ -141,6 +144,11 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         findViewById<View>(R.id.lv_swap).setOnClickListener { swapPip(); poke() }
         findViewById<View>(R.id.lv_opts).setOnClickListener { showOptions() }
         findViewById<View>(R.id.lv_mosaic).setOnClickListener { chooseMosaic() }
+        findViewById<View>(R.id.lv_move).setOnClickListener { startMove() }
+        ptzPanel = findViewById(R.id.ptz_panel)
+        mapOf(R.id.ptz_up to (0f to 1f), R.id.ptz_down to (0f to -1f), R.id.ptz_left to (-1f to 0f), R.id.ptz_right to (1f to 0f))
+            .forEach { (id, d) -> findViewById<View>(id).setOnClickListener { ptz(d.first, d.second) } }
+        findViewById<View>(R.id.ptz_done).setOnClickListener { stopMove() }
         findViewById<View>(R.id.lv_rec).setOnClickListener { current?.let { RecordUi.recordButton(this, it) { updateRecBadge() } } }
         recBadge = findViewById(R.id.rec_badge)
         lvRec = findViewById(R.id.lv_rec)
@@ -338,6 +346,18 @@ class PlayerActivity : BaseActivity(), Remote.Target {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val e = current
+        // Moviendo la cámara: las flechas la mueven
+        if (::ptzPanel.isInitialized && ptzPanel.visibility == View.VISIBLE && !ptzPanel.isInTouchMode) {
+            if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> { ptz(0f, 1f); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { ptz(0f, -1f); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { ptz(-1f, 0f); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { ptz(1f, 0f); return true }
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { stopMove(); return true }
+            }
+            if (event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) return true
+        }
         if (e != null && event.action == KeyEvent.ACTION_DOWN) {
             if (listPanel.visibility == View.VISIBLE) {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK) { hideList(); return true }
@@ -786,6 +806,10 @@ class PlayerActivity : BaseActivity(), Remote.Target {
             else if (e.isLive) opts += "Grabar este canal" to { RecordUi.recordLive(this, e) }
             else if (!e.url.startsWith("file:")) opts += "Descargar para ver sin conexión" to { RecordUi.download(this, e) }
         }
+        currentCamera()?.let { cam ->
+            opts += "Mover la cámara" to { startMove() }
+            opts += "Ir a una posición guardada" to { presets(cam) }
+        }
         if (current?.isLive == true) opts += "Mosaico de 4 canales" to { chooseMosaic() }
         if (current?.isLive == true) {
             if (pipEntry != null) opts += "Dos canales: intercambiar, cambiar o cerrar" to { pipMenu() }
@@ -908,11 +932,62 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         lvStatus.setTextColor(getColor(if (behind != C.TIME_UNSET && behind > 15_000 || !playing) R.color.gold else R.color.live_red))
     }
 
+    // ---------- Mover la cámara ----------
+
+    private fun currentCamera(): Cameras.Camera? {
+        val k = current?.key ?: return null
+        if (!k.startsWith("cam:")) return null
+        return Cameras.all(this).firstOrNull { "cam:" + it.id == k && it.host.isNotBlank() }
+    }
+
+    private fun startMove() {
+        if (currentCamera() == null) { toast("Esta cámara no se puede mover desde MiTV"); return }
+        liveControls.visibility = View.GONE
+        banner.visibility = View.GONE
+        ptzPanel.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.ptz_hint).text = "Mover ${current?.name}"
+        if (ptzPanel.isInTouchMode) findViewById<View>(R.id.ptz_done).requestFocus() else ptzPanel.requestFocus()
+    }
+
+    private fun stopMove() {
+        ptzPanel.visibility = View.GONE
+        playerView.requestFocus()
+    }
+
+    private fun ptz(pan: Float, tilt: Float) {
+        val cam = currentCamera() ?: return
+        if (ptzBusy) return
+        ptzBusy = true
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Onvif.move(cam, pan, tilt) } }
+            ptzBusy = false
+            r.onFailure { toast(it.message ?: "No se pudo mover la cámara") }
+        }
+    }
+
+    private fun presets(cam: Cameras.Camera) {
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Onvif.presets(cam) } }
+            r.onFailure { toast(it.message ?: "No se pudieron leer las posiciones") }
+            val list = r.getOrNull() ?: return@launch
+            if (list.isEmpty()) { toast("La cámara no tiene posiciones guardadas (se crean en la app Tapo)"); return@launch }
+            androidx.appcompat.app.AlertDialog.Builder(this@PlayerActivity).setTitle("Ir a…")
+                .setItems(list.map { it.second }.toTypedArray()) { _, w ->
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) { runCatching { Onvif.gotoPreset(cam, list[w].first) } }
+                            .onFailure { toast(it.message ?: "No se pudo") }
+                    }
+                }.show()
+        }
+    }
+
     // ---------- Indicador de grabación ----------
 
     /** "● REC 12:34" titilando mientras se graba este canal; "❚❚ REC en pausa" si está pausada. */
     private fun updateRecBadge() {
         if (!::recBadge.isInitialized) return
+        findViewById<View>(R.id.lv_move).visibility = if (currentCamera() != null) View.VISIBLE else View.GONE
+        if (currentCamera() == null && ::ptzPanel.isInitialized) ptzPanel.visibility = View.GONE
         val e = current
         val r = e?.let { Recordings.activeFor(this, it) }
         if (r == null) {

@@ -135,6 +135,7 @@ object Cameras {
     }
 
     private fun update(act: HomeActivity, c: Camera) {
+        Onvif.forget(c)
         val list = all(act)
         save(act, if (list.any { it.id == c.id }) list.map { if (it.id == c.id) c else it } else list + c)
         act.refreshHard()

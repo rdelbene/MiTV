@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ptz_panel"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|end"
+    android:layout_marginEnd="32dp"
+    android:layout_marginBottom="40dp"
+    android:background="@drawable/bg_banner"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:visibility="gone">
+
+    <TextView
+        android:id="@+id/ptz_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:fontFamily="sans-serif-medium"
+        android:text="Mover cámara"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp" />
+
+        <Button android:id="@+id/ptz_up" style="@style/GhostButton" android:layout_width="64dp" android:layout_height="56dp" android:layout_margin="4dp" android:background="@drawable/bg_banner" android:text="▲" android:textSize="22sp" />
+
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+        <Button android:id="@+id/ptz_left" style="@style/GhostButton" android:layout_width="64dp" android:layout_height="56dp" android:layout_margin="4dp" android:background="@drawable/bg_banner" android:text="◀" android:textSize="22sp" />
+        <Button android:id="@+id/ptz_done" style="@style/GhostButton" android:layout_width="64dp" android:layout_height="56dp" android:layout_margin="4dp" android:background="@drawable/bg_banner" android:text="✓" android:textSize="22sp" />
+        <Button android:id="@+id/ptz_right" style="@style/GhostButton" android:layout_width="64dp" android:layout_height="56dp" android:layout_margin="4dp" android:background="@drawable/bg_banner" android:text="▶" android:textSize="22sp" />
+    </LinearLayout>
+        <Button android:id="@+id/ptz_down" style="@style/GhostButton" android:layout_width="64dp" android:layout_height="56dp" android:layout_margin="4dp" android:background="@drawable/bg_banner" android:text="▼" android:textSize="22sp" />
+
+    <TextView
+        android:id="@+id/ptz_sub"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Flechas: mover  ·  OK o Atrás: listo"
+        android:textColor="#B3FFFFFF"
+        android:textSize="12sp" />
+</LinearLayout>

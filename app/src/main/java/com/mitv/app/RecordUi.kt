@@ -50,10 +50,7 @@ object RecordUi {
     }
 
     fun recordLive(act: AppCompatActivity, e: MediaEntry) {
-        if (Cameras.isCamera(e.url)) {
-            Toast.makeText(act, "Las cámaras no se pueden grabar desde MiTV: usá la grabación de la app Tapo (tarjeta SD o Tapo Care).", Toast.LENGTH_LONG).show()
-            return
-        }
+        if (Cameras.isCamera(e.url)) { recordCamera(act, e); return }
         val now = Epg.nowNext(e).first
         val nowMs = System.currentTimeMillis()
         val opts = mutableListOf<Pair<String, Long>>()
@@ -71,6 +68,35 @@ object RecordUi {
                     val title = now?.takeIf { w == 0 }?.let { "${it.title} (${e.name})" } ?: "${e.name} · ${SimpleDateFormat("d/M HH:mm", Locale.getDefault()).format(nowMs)}"
                     start(act, title, e.name, e.urls[Health.bestIndex(e)], e.logo, live = true, q = q, startAt = nowMs, end = end)
                 }
+            }.show()
+    }
+
+    /** Grabar una cámara: duración y calidad (alta = stream1, estándar = stream2). */
+    private fun recordCamera(act: AppCompatActivity, e: MediaEntry) {
+        val nowMs = System.currentTimeMillis()
+        val opts = listOf(
+            "15 minutos" to 15 * 60_000L, "30 minutos" to 30 * 60_000L, "1 hora" to 60 * 60_000L,
+            "3 horas" to 3 * 60 * 60_000L, "8 horas (toda la noche)" to 8 * 60 * 60_000L,
+            "Hasta que la detenga (máximo 12 horas)" to 12 * 60 * 60_000L,
+        )
+        AlertDialog.Builder(act)
+            .setCustomTitle(menuTitle(act, "Grabar ${e.name}", "Libre para grabar: ${Recordings.gb(Recordings.availableForRecording(act))}"))
+            .setItems(opts.map { it.first }.toTypedArray()) { _, w ->
+                val end = nowMs + opts[w].second
+                val hours = opts[w].second / 3_600_000.0
+                val qs = listOf(
+                    Triple("Alta (la de la cámara)", RecQuality.HIGH, 0.8),
+                    Triple("Estándar (ocupa mucho menos)", RecQuality.LOW, 0.15),
+                )
+                AlertDialog.Builder(act)
+                    .setCustomTitle(menuTitle(act, "Calidad de la grabación", "Libre: ${Recordings.gb(Recordings.availableForRecording(act))}"))
+                    .setItems(qs.map { "${it.first}   ≈ ${Recordings.gb((it.third * hours * (1L shl 30)).toLong())}" }.toTypedArray()) { _, k ->
+                        val q = qs[k].second
+                        val raw = e.urls.first()
+                        val url = if (q == RecQuality.HIGH) raw.replace("/stream2", "/stream1") else Cameras.light(raw)
+                        val title = "${e.name} · ${SimpleDateFormat("d/M HH:mm", Locale.getDefault()).format(nowMs)}"
+                        start(act, title, e.name, url, e.logo, live = true, q = q, startAt = nowMs, end = end)
+                    }.show()
             }.show()
     }
 

@@ -148,7 +148,22 @@ class RecordService : Service() {
             try {
                 val src = if (Archive.isArchive(rec.sourceUrl)) Archive.resolve(rec.sourceUrl) else rec.sourceUrl
                 var lastSave = 0L
-                ext = Recorder(
+                ext = if (Cameras.isCamera(src)) CameraRecorder(
+                    ctx = app,
+                    url = src,
+                    endAt = rec.end,
+                    out = File(rec.file),
+                    shouldStop = { stopFlags[id] == true },
+                    isPaused = { pauseFlags[id] == true },
+                    spaceLeft = { Recordings.availableForRecording(app) },
+                    onProgress = { b ->
+                        val now = System.currentTimeMillis()
+                        if (now - lastSave > 5000) {
+                            lastSave = now
+                            Recordings.update(app, id) { it.copy(bytes = b) }
+                        }
+                    },
+                ).run() else Recorder(
                     url = src,
                     quality = rec.quality,
                     endAt = rec.end,
