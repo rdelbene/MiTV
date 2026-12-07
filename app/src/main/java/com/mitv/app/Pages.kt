@@ -288,7 +288,7 @@ class LivePage(act: HomeActivity) : Page(act) {
         val e = current.getOrNull(focused) ?: return
         if (previewing == e && player != null) return
         previewing = e
-        val p = player ?: ExoPlayer.Builder(act).build().also {
+        val p = player ?: Players.build(act).also {
             player = it
             playerView.player = it
             it.addListener(object : Player.Listener {

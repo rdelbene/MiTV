@@ -187,7 +187,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         val load = DefaultLoadControl.Builder()
             .setBackBuffer(10 * 60_000, true)
             .build()
-        val p = ExoPlayer.Builder(this).setLoadControl(load).build()
+        val p = Players.build(this, load)
         leveler.attach(p.audioSessionId, Look.normalize(this))
         if (android.os.Build.VERSION.SDK_INT >= 31 && !isTv()) pipParams()?.let { setPictureInPictureParams(it) }
         p.addListener(listener)
@@ -260,7 +260,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
 
     private fun itemBuilder(e: MediaEntry, url: String): MediaItem.Builder {
         val builder = MediaItem.Builder()
-            .setUri(url)
+            .setUri(Players.fixUrl(url))
             .setMediaMetadata(MediaMetadata.Builder().setTitle(e.title).build())
         val lower = url.lowercase()
         when {
@@ -313,8 +313,10 @@ class PlayerActivity : BaseActivity(), Remote.Target {
                 urlIndex++
                 toast("Señal caída, probando alternativa ${urlIndex + 1} de ${e.urls.size}…")
                 prepare(0)
+            } else if (!e.isLive && e.url.startsWith("http")) {
+                vodFailed(e, error)
             } else {
-                toast("No se pudo reproducir \"${e.name}\" (${error.errorCodeName})")
+                toast("No se pudo reproducir \"${e.name}\": ${Players.reason(error)}")
                 showBanner()
             }
         }
@@ -542,7 +544,7 @@ class PlayerActivity : BaseActivity(), Remote.Target {
 
     private fun startPip(e: MediaEntry) {
         stopPip()
-        val p = ExoPlayer.Builder(this).build()
+        val p = Players.build(this)
         p.volume = 0f   // el sonido es del canal grande
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -622,6 +624,22 @@ class PlayerActivity : BaseActivity(), Remote.Target {
         val i = PlayerQueue.items.indexOf(small)
         if (i >= 0) switchTo(i) else playEntry(small, PlayerQueue.items)
         startPip(big)
+    }
+
+    /** Película o episodio que no arranca: explicar y ofrecer descargarla (la descarga sigue otro camino). */
+    private fun vodFailed(e: MediaEntry, error: PlaybackException) {
+        if (isFinishing) return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setCustomTitle(menuTitle(this, "No se pudo reproducir", "${e.name}: ${Players.reason(error)}."))
+            .setItems(arrayOf("Probar de nuevo", "Descargarla y verla desde Grabaciones", "Volver")) { _, w ->
+                when (w) {
+                    0 -> { urlIndex = 0; prepare(player?.currentPosition ?: 0) }
+                    1 -> { RecordUi.download(this, e); }
+                    else -> finish()
+                }
+            }
+            .setOnCancelListener { }
+            .show()
     }
 
     // ---------- Mosaico ----------

@@ -82,7 +82,7 @@ class MosaicActivity : BaseActivity() {
             labels[i].text = "Vacío  ·  mantené OK para elegir un canal"
             return
         }
-        val p = ExoPlayer.Builder(this).build()
+        val p = Players.build(this)
         // Calidad reducida: 4 videos a la vez exigen mucho al equipo
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxVideoSize(960, 540).build()
         p.volume = if (i == audioSlot) 1f else 0f
@@ -96,7 +96,7 @@ class MosaicActivity : BaseActivity() {
         })
         views[i].player = p
         val url = Cameras.light(e.urls[Health.bestIndex(e)])
-        val b = MediaItem.Builder().setUri(url)
+        val b = MediaItem.Builder().setUri(Players.fixUrl(url))
         if ("m3u8" in url.lowercase()) b.setMimeType(MimeTypes.APPLICATION_M3U8)
         Cameras.setMedia(p, b.build())
         p.prepare()

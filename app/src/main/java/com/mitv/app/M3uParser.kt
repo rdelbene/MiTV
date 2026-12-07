@@ -74,7 +74,10 @@ object M3uParser {
                     group = group(line.substringAfter(':'))
                 }
                 line.isEmpty() || line.startsWith("#") -> Unit
+                // Líneas sueltas que no son un link (separadores como "____Star Wars____")
+                !line.contains("://") && !line.startsWith("ttps") && !line.contains(":/") -> Unit
                 else -> {
+                    val line = Players.fixUrl(line)
                     val rawName = name ?: line.substringBefore('?').substringAfterLast('/')
                     out += MediaEntry(
                         name = Text.clean(rawName),

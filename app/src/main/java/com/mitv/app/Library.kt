@@ -114,7 +114,7 @@ object Library {
     // ---------- Copia guardada de las listas ----------
     // Formato de texto comprimido: una línea por canal/título, campos separados por tabulación.
 
-    private const val CACHE_VERSION = "2"
+    private const val CACHE_VERSION = "3"
 
     private fun cacheFile(ctx: Context) = java.io.File(ctx.filesDir, "library_cache.gz")
 
