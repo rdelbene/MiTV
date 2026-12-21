@@ -187,6 +187,16 @@ class LivePage(act: HomeActivity) : Page(act) {
             }
             override fun onChildViewDetachedFromWindow(v: View) {}
         })
+        // Y desde un canal, "izquierda" vuelve a la categoría en la que estabas
+        if (!portrait) channels.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(v: View) {
+                v.setOnKeyListener { _, code, ev ->
+                    code == android.view.KeyEvent.KEYCODE_DPAD_LEFT && ev.action == android.view.KeyEvent.ACTION_DOWN &&
+                        focusSelectedCategory(categories, sectionAdapter)
+                }
+            }
+            override fun onChildViewDetachedFromWindow(v: View) {}
+        })
         // Celular: tocar la vista previa abre pantalla completa
         playerView.setOnClickListener { if (focused >= 0) openFull(focused) }
         view.findViewById<Button>(R.id.live_btn_full).setOnClickListener { if (focused >= 0) openFull(focused) }
@@ -443,6 +453,18 @@ class VodPage(act: HomeActivity, private val series: Boolean) : Page(act) {
             row.addView(counter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             parent.addView(row, i)
         }
+        // En la tele: desde la primera columna, "izquierda" vuelve a la categoría en la que estabas
+        if (!portrait) grid.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(v: View) {
+                v.setOnKeyListener { _, code, ev ->
+                    if (code != android.view.KeyEvent.KEYCODE_DPAD_LEFT || ev.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    val pos = grid.getChildAdapterPosition(v)
+                    val spans = (grid.layoutManager as GridLayoutManager).spanCount
+                    pos >= 0 && pos % spans == 0 && focusSelectedCategory(categories, sectionAdapter)
+                }
+            }
+            override fun onChildViewDetachedFromWindow(v: View) {}
+        })
         // En la tele: posición de la tarjeta marcada
         grid.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
             val item = now?.let { grid.findContainingItemView(it) } ?: return@addOnGlobalFocusChangeListener
@@ -892,4 +914,15 @@ class ProfilePage(act: HomeActivity) : Page(act) {
     }
 
     private fun toast(m: String) = Toast.makeText(act, m, Toast.LENGTH_SHORT).show()
+}
+
+
+/** Lleva el foco a la categoría elegida (no a la que quede a la misma altura). */
+fun focusSelectedCategory(list: RecyclerView, adapter: SectionAdapter): Boolean {
+    val i = adapter.selected
+    if (i < 0) return false
+    list.findViewHolderForAdapterPosition(i)?.itemView?.let { it.requestFocus(); return true }
+    list.scrollToPosition(i)
+    list.post { list.findViewHolderForAdapterPosition(i)?.itemView?.requestFocus() }
+    return true
 }
