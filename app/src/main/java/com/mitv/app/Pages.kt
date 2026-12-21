@@ -177,6 +177,16 @@ class LivePage(act: HomeActivity) : Page(act) {
         categories.adapter = sectionAdapter
         channels.layoutManager = LinearLayoutManager(act)
         channels.adapter = channelAdapter
+        // En la tele: desde una categoría, "derecha" va siempre a la lista de canales
+        // (si la categoría tiene pocos canales, el foco se iba al botón Pantalla completa)
+        if (!portrait) categories.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(v: View) {
+                v.setOnKeyListener { _, code, ev ->
+                    code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && ev.action == android.view.KeyEvent.ACTION_DOWN && focusChannels()
+                }
+            }
+            override fun onChildViewDetachedFromWindow(v: View) {}
+        })
         // Celular: tocar la vista previa abre pantalla completa
         playerView.setOnClickListener { if (focused >= 0) openFull(focused) }
         view.findViewById<Button>(R.id.live_btn_full).setOnClickListener { if (focused >= 0) openFull(focused) }
@@ -236,6 +246,17 @@ class LivePage(act: HomeActivity) : Page(act) {
             val i = current.indexOfFirst { it.key == last.key }
             if (i >= 0) { focused = i; channels.scrollToPosition(i); showInfo(last) }
         }
+    }
+
+    /** Marca el canal elegido (o el primero) de la lista. */
+    private fun focusChannels(): Boolean {
+        val n = channelAdapter.itemCount
+        if (n == 0) return false
+        val target = if (focused in 0 until n) focused else 0
+        channels.findViewHolderForAdapterPosition(target)?.itemView?.let { it.requestFocus(); return true }
+        channels.scrollToPosition(target)
+        channels.post { channels.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus() }
+        return true
     }
 
     private fun showSection(s: Section) {
