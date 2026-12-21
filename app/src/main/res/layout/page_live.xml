@@ -62,7 +62,10 @@
             android:id="@+id/live_preview_frame"
             android:layout_width="match_parent"
             android:layout_height="210dp"
-            android:background="@drawable/bg_hero_frame">
+            android:background="@drawable/bg_hero_frame"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="@drawable/fg_focus_frame">
 
             <androidx.media3.ui.PlayerView
                 android:id="@+id/live_preview"

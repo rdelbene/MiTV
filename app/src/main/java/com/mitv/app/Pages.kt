@@ -144,6 +144,7 @@ class LivePage(act: HomeActivity) : Page(act) {
     private val categories: RecyclerView = view.findViewById(R.id.live_categories)
     private val channels: RecyclerView = view.findViewById(R.id.live_channels)
     private val playerView: PlayerView = view.findViewById(R.id.live_preview)
+    private val previewFrame: View? = view.findViewById(R.id.live_preview_frame)
     private val previewMsg: TextView = view.findViewById(R.id.live_preview_msg)
     private val infoName: TextView = view.findViewById(R.id.live_info_name)
     private val infoNow: TextView = view.findViewById(R.id.live_info_now)
@@ -187,18 +188,27 @@ class LivePage(act: HomeActivity) : Page(act) {
             }
             override fun onChildViewDetachedFromWindow(v: View) {}
         })
-        // Y desde un canal, "izquierda" vuelve a la categoría en la que estabas
+        // Desde un canal: "izquierda" vuelve a la categoría en la que estabas; "derecha" marca la vista previa
         if (!portrait) channels.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(v: View) {
                 v.setOnKeyListener { _, code, ev ->
-                    code == android.view.KeyEvent.KEYCODE_DPAD_LEFT && ev.action == android.view.KeyEvent.ACTION_DOWN &&
-                        focusSelectedCategory(categories, sectionAdapter)
+                    if (ev.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    when (code) {
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> focusSelectedCategory(categories, sectionAdapter)
+                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> previewFrame?.requestFocus() == true
+                        else -> false
+                    }
                 }
             }
             override fun onChildViewDetachedFromWindow(v: View) {}
         })
         // Celular: tocar la vista previa abre pantalla completa
         playerView.setOnClickListener { if (focused >= 0) openFull(focused) }
+        // En la tele: la vista previa se puede marcar; OK la abre a pantalla completa
+        previewFrame?.setOnClickListener { if (focused >= 0) openFull(focused) }
+        previewFrame?.setOnKeyListener { _, code, ev ->
+            code == android.view.KeyEvent.KEYCODE_DPAD_LEFT && ev.action == android.view.KeyEvent.ACTION_DOWN && focusChannels()
+        }
         view.findViewById<Button>(R.id.live_btn_full).setOnClickListener { if (focused >= 0) openFull(focused) }
         view.findViewById<Button>(R.id.live_btn_guide).setOnClickListener {
             act.startActivity(Intent(act, GuideActivity::class.java))
