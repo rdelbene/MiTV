@@ -51,19 +51,15 @@ class SearchActivity : BaseActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                handler.removeCallbacks(runSearch)
-                handler.postDelayed(runSearch, 350)
+                // Ya no busca en cada letra: sólo limpia si se borró todo
+                if (s.isNullOrBlank()) { adapter.submit(emptyList()); info.text = getString(R.string.search_hint_info) }
             }
         })
+        findViewById<android.view.View>(R.id.search_go).setOnClickListener { go() }
         input.setOnEditorActionListener { _, actionId, event ->
             val done = actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE ||
                 event?.keyCode == KeyEvent.KEYCODE_ENTER
-            if (done) {
-                search()
-                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .hideSoftInputFromWindow(input.windowToken, 0)
-                results.post { results.requestFocus() }
-            }
+            if (done && event?.action != KeyEvent.ACTION_UP) go()
             done
         }
 
@@ -87,6 +83,14 @@ class SearchActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         if (input.text.isNotBlank()) search()
+    }
+
+    /** Buscar (botón o tecla de buscar del teclado): busca, cierra el teclado y pasa a los resultados. */
+    private fun go() {
+        if (input.text.isBlank()) { input.requestFocus(); return }
+        search()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
+        results.post { results.requestFocus() }
     }
 
     private fun search() {

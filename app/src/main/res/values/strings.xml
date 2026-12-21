@@ -39,7 +39,8 @@
     <string name="live_guide">Guía</string>
     <string name="restart">Desde el principio</string>
     <string name="search_hint">Buscar canales, programas, películas y series…</string>
-    <string name="search_hint_info">Escribí o usá el micrófono del teclado.</string>
+    <string name="search_hint_info">Escribí y apretá Buscar (o la tecla de buscar del teclado).</string>
+    <string name="search_go">Buscar</string>
     <string name="pf_lists">Mis listas</string>
     <string name="pf_guide">Guía de canales</string>
     <string name="pf_search">Buscar</string>

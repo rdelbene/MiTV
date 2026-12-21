@@ -35,6 +35,15 @@
             android:textSize="20sp" />
 
         <Button
+            android:id="@+id/search_go"
+            style="@style/PrimaryButton"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginStart="10dp"
+            android:drawableStart="@drawable/ic_search"
+            android:text="@string/search_go" />
+
+        <Button
             android:id="@+id/search_voice"
             style="@style/PrimaryButton"
             android:layout_width="wrap_content"
